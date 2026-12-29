@@ -1,0 +1,118 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64
+            os: ubuntu-latest
+            archive: blood-0.0.26-linux-x86_64.tar.gz
+            suffix: x86_64-linux-gnu
+            target: ""
+          - name: linux-aarch64
+            os: ubuntu-24.04-arm
+            archive: blood-0.0.26-linux-arm64.tar.gz
+            suffix: aarch64-linux-gnu
+            target: ""
+          - name: macos-arm64
+            os: macos-26
+            archive: blood-0.0.26-macos-arm64.tar.gz
+            suffix: aarch64-macos
+            target: ""
+          - name: macos-x86_64
+            os: macos-26
+            archive: blood-0.0.26-macos-arm64.tar.gz
+            suffix: x86_64-macos
+            target: macos-x64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld
+
+      - name: Download Blood toolchain
+        shell: bash
+        run: |
+          tool="$RUNNER_TEMP/blood-toolchain"
+          mkdir -p "$tool"
+          curl -fsSL -o "$RUNNER_TEMP/blood.tar.gz" "https://github.com/anomalyco/blood/releases/download/v0.0.26/${{ matrix.archive }}"
+          tar -xzf "$RUNNER_TEMP/blood.tar.gz" -C "$tool"
+          echo "BLOOD_TOOL_DIR=$tool" >> "$GITHUB_ENV"
+          ls -la "$tool"
+
+      - name: Build
+        shell: bash
+        env:
+          MATRIX_TARGET: ${{ matrix.target }}
+        run: |
+          export PATH="$BLOOD_TOOL_DIR:$PATH"
+          export BLOOD_STD_STORE="$BLOOD_TOOL_DIR/std-store"
+          export BLOOD_CACHE_DIR="${RUNNER_TEMP:-/tmp}/blood-cache"
+          if [ -n "$MATRIX_TARGET" ]; then
+            blood build --release red_bat.main --target "$MATRIX_TARGET" -o red-bat
+          else
+            blood test --release
+            blood build --release red_bat.main -o red-bat
+          fi
+          file red-bat
+
+      - name: Package
+        shell: bash
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            ver="${GITHUB_REF_NAME#v}"
+          else
+            ver="$(sed -n 's/^[[:space:]]*version:[[:space:]]*"\([^"]*\)"/\1/p' package.blood | head -n1)"
+          fi
+          pkg="red-bat-${ver}"
+          asset="red-bat-${ver}-${{ matrix.suffix }}.tar.gz"
+          mkdir -p "$pkg"
+          cp red-bat LICENSE README.md "$pkg/"
+          tar -czf "$asset" "$pkg"
+          if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum "$asset" > "$asset.sha256"
+          else
+            shasum -a 256 "$asset" > "$asset.sha256"
+          fi
+          echo "ASSET=$asset" >> "$GITHUB_ENV"
+          ls -lh "$asset" "$asset.sha256"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: red-bat-${{ matrix.name }}
+          path: |
+            red-bat-*.tar.gz
+            red-bat-*.tar.gz.sha256
+          if-no-files-found: error
+
+  release:
+    name: Publish release assets
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Upload assets to GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          fail_on_unmatched_files: true
