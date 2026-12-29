@@ -14,6 +14,7 @@ const MAX: usize = 10;
 struct Foo { field: u32 }
 '''
 JSON_SAMPLE = '''{\n  "name": "value",\n  "num": 12\n}\n'''
+MD_SAMPLE = '''# Heading\n\nText with `code` and **bold**.\n\n- item\n'''
 DIFF_SAMPLE = '''--- a/file
 +++ b/file
 @@ -1,2 +1,2 @@
@@ -55,8 +56,10 @@ def normalize(code):
         return ''
     return code
 
+BAT = os.environ.get('BAT_BIN', '/usr/bin/bat')
+
 def run_bat(theme, args, path):
-    cmd = ['bat', '--color=always', '--paging=never', '--theme=' + theme] + args + [str(path)]
+    cmd = [BAT, '--color=always', '--paging=never', '--theme=' + theme] + args + [str(path)]
     return subprocess.check_output(cmd, env=env).decode('utf-8', 'replace')
 
 def main():
@@ -67,7 +70,9 @@ def main():
     df.write_text(DIFF_SAMPLE)
     js = tmp / 'sample.json'
     js.write_text(JSON_SAMPLE)
-    names = subprocess.check_output(['bat', '--list-themes'], env={**env, 'TERM': 'dumb', 'NO_COLOR': '1'}).decode().splitlines()
+    md = tmp / 'sample.md'
+    md.write_text(MD_SAMPLE)
+    names = subprocess.check_output([BAT, '--list-themes'], env={**env, 'TERM': 'dumb', 'NO_COLOR': '1'}).decode().splitlines()
     names = [n.strip() for n in names if n.strip()]
     for name in names:
         plain = run_bat(name, ['--decorations=never', '--style=plain'], rs)
@@ -83,6 +88,10 @@ def main():
         operator = find_code(plain, '=', exact=True)
         json_out = run_bat(name, ['--decorations=never', '--style=plain'], js)
         key = find_code(json_out, 'name', exact=True)
+        md_out = run_bat(name, ['--decorations=never', '--style=plain'], md)
+        heading = find_code(md_out, 'Heading', exact=True)
+        markup_code = find_code(md_out, 'code', exact=True)
+        bullet = find_code(md_out, '-', exact=True)
         type_name = find_code(plain, 'Result', exact=True)
         if not type_name:
             type_name = find_code(plain, 'Foo', exact=True)
@@ -100,7 +109,7 @@ def main():
         deletion = find_code(diff, 'old line', exact=True)
         addition = find_code(diff, 'new line', exact=True)
         def q(s): return s.replace('\\', '\\\\').replace('"', '\\"')
-        print(f'    v.push(Theme {{ key: "{q(name)}", name: "{q(name)}", fg: "{q(fg)}", comment: "{q(comment)}", string: "{q(string)}", keyword: "{q(keyword)}", constant: "{q(constant)}", number: "{q(number)}", function: "{q(function)}", call: "{q(call)}", parameter: "{q(parameter)}", operator: "{q(operator)}", json_key: "{q(key)}", type_name: "{q(type_name)}", line_no: "{q(line_no)}", grid: "{q(grid)}", header: "{q(header)}", addition: "{q(addition)}", deletion: "{q(deletion)}", highlight_bg: "{q(highlight_bg)}", }})')
+        print(f'    v.push(Theme {{ key: "{q(name)}", name: "{q(name)}", fg: "{q(fg)}", comment: "{q(comment)}", string: "{q(string)}", keyword: "{q(keyword)}", constant: "{q(constant)}", number: "{q(number)}", function: "{q(function)}", call: "{q(call)}", parameter: "{q(parameter)}", heading: "{q(heading)}", markup_code: "{q(markup_code)}", bullet: "{q(bullet)}", operator: "{q(operator)}", json_key: "{q(key)}", type_name: "{q(type_name)}", line_no: "{q(line_no)}", grid: "{q(grid)}", header: "{q(header)}", addition: "{q(addition)}", deletion: "{q(deletion)}", highlight_bg: "{q(highlight_bg)}", }})')
 
 if __name__ == '__main__':
     main()

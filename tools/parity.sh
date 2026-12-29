@@ -15,6 +15,17 @@ printf 'a\tb\n123456789012345678901234567890\n' > "$FIX/tabs.txt"
 printf '\x00\x01binary' > "$FIX/bin.dat"
 printf 'hello\nworld\n' > "$FIX/a.txt"
 
+run_color_case() {
+  name="$1"; shift
+  "$BAT" --color=always "$@" > "$FIX/bat-$name" 2>&1
+  "$RB" --color=always "$@" > "$FIX/rb-$name" 2>&1
+  if python3 "$ROOT/tools/color_parity.py" "$FIX/bat-$name" "$FIX/rb-$name"; then
+    echo "PASS $name"
+  else
+    echo "FAIL $name"
+  fi
+}
+
 run_case() {
   name="$1"; shift
   eout=$("$BAT" "$@" 2>&1); eec=$?
@@ -61,3 +72,9 @@ run_case squeeze_with_limit --decorations=never --color=never --style=plain --pa
 run_case binary_full --decorations=always --color=never --style=full --paging=never "$FIX/bin.dat"
 run_case showall_caret --decorations=never --color=never --style=plain --paging=never -A --nonprintable-notation=caret "$FIX/ctrl.txt"
 run_case style_tweak --decorations=always --color=never --style=+header-filesize,-changes --paging=never "$FIX/demo.rs"
+printf '# Heading\n\n- item with `code` and **bold** text\n\nA long paragraph with `inline code that spans a wrap boundary because it is long` and **bold words that also span a wrap boundary** plus an em dash — and arrow →.\n' > "$FIX/unicode.md"
+printf 'reversible step — ask; never commit or log them.\nA path → file; iterate by editing and never retype inline.\n' > "$FIX/unicode.txt"
+run_case unicode_wrap --decorations=always --color=never --style=default --paging=never --terminal-width=80 "$FIX/unicode.txt"
+run_case unicode_wrap_word --decorations=always --color=never --style=default --paging=never --wrap=word --terminal-width=40 "$FIX/unicode.txt"
+run_color_case color_md_default --decorations=always --style=numbers --paging=never --terminal-width=60 "$FIX/unicode.md"
+run_color_case color_md_dracula --theme=Dracula --decorations=always --style=numbers --paging=never --terminal-width=40 "$FIX/unicode.md"

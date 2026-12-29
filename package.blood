@@ -1,5 +1,12 @@
 Package {
     name: "red_bat"
-    version: "0.1.0"
+    version: "0.1.1"
     entry: "red_bat.main"
+    ffi: Ffi {
+        symbols: ["red_bat_*"]
+        common: Link {
+            c_sources: ["shim/red_bat_tty.c"]
+            c_flags: ["-std=c23", "-O2", "-ffunction-sections", "-fdata-sections", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wall", "-Wextra", "-Werror"]
+        }
+    }
 }

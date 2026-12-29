@@ -32,6 +32,9 @@ pub struct Theme {
     pub function: str = ""
     pub call: str = ""
     pub parameter: str = ""
+    pub heading: str = ""
+    pub markup_code: str = ""
+    pub bullet: str = ""
     pub operator: str = ""
     pub json_key: str = ""
     pub type_name: str = ""
@@ -46,6 +49,8 @@ pub struct Theme {
 @derive(Copy)
 pub struct HighlightState {
     pub in_block: bool = false,
+    pub in_inline_code: bool = false,
+    pub in_bold: bool = false,
 }
 
 pub fn all_languages() -> Vec<LangDef> {
@@ -148,33 +153,33 @@ fn find_last_dot(name: str) -> i64 {
 
 pub fn all_themes() -> Vec<Theme> {
     let v: Vec<Theme> = []
-    v.push(Theme { key: "1337", name: "1337", fg: "38;5;231", comment: "38;5;242", string: "38;5;223", keyword: "38;5;223", constant: "38;5;209", number: "38;5;216", function: "38;5;117", call: "38;5;68", parameter: "38;5;209", operator: "38;5;203", json_key: "38;5;223", type_name: "38;5;223", line_no: "38;5;238", grid: "38;5;238", header: "", addition: "38;5;149", deletion: "38;5;203", highlight_bg: "48;5;237;38;5;242", })
-    v.push(Theme { key: "Catppuccin Frappe", name: "Catppuccin Frappe", fg: "38;5;109", comment: "38;5;109", string: "38;5;150", keyword: "38;5;182", constant: "38;5;174", number: "38;5;216", function: "38;5;111", call: "38;5;111", parameter: "38;5;175", operator: "38;5;115", json_key: "38;5;111", type_name: "38;5;186", line_no: "38;5;103", grid: "38;5;103", header: "", addition: "38;5;150", deletion: "38;5;174", highlight_bg: "48;5;238;38;5;109", })
-    v.push(Theme { key: "Catppuccin Latte", name: "Catppuccin Latte", fg: "38;5;102", comment: "38;5;102", string: "38;5;71", keyword: "38;5;99", constant: "38;5;161", number: "38;5;202", function: "38;5;27", call: "38;5;27", parameter: "38;5;167", operator: "38;5;30", json_key: "38;5;27", type_name: "38;5;172", line_no: "38;5;246", grid: "38;5;246", header: "", addition: "38;5;71", deletion: "38;5;161", highlight_bg: "48;5;252;38;5;102", })
-    v.push(Theme { key: "Catppuccin Macchiato", name: "Catppuccin Macchiato", fg: "38;5;247", comment: "38;5;247", string: "38;5;150", keyword: "38;5;183", constant: "38;5;210", number: "38;5;216", function: "38;5;111", call: "38;5;111", parameter: "38;5;211", operator: "38;5;116", json_key: "38;5;111", type_name: "38;5;223", line_no: "38;5;103", grid: "38;5;103", header: "", addition: "38;5;150", deletion: "38;5;210", highlight_bg: "48;5;237;38;5;247", })
-    v.push(Theme { key: "Catppuccin Mocha", name: "Catppuccin Mocha", fg: "38;5;247", comment: "38;5;247", string: "38;5;151", keyword: "38;5;183", constant: "38;5;211", number: "38;5;216", function: "38;5;111", call: "38;5;111", parameter: "38;5;217", operator: "38;5;116", json_key: "38;5;111", type_name: "38;5;223", line_no: "38;5;103", grid: "38;5;103", header: "", addition: "38;5;151", deletion: "38;5;211", highlight_bg: "48;5;236;38;5;247", })
-    v.push(Theme { key: "Coldark-Cold", name: "Coldark-Cold", fg: "38;5;234", comment: "38;5;239", string: "38;5;22", keyword: "38;5;130", constant: "38;5;94", number: "38;5;94", function: "38;5;91", call: "38;5;127", parameter: "38;5;23", operator: "38;5;130", json_key: "38;5;22", type_name: "38;5;127", line_no: "38;5;239", grid: "38;5;239", header: "", addition: "38;5;22", deletion: "38;5;131", highlight_bg: "48;5;253;38;5;239", })
-    v.push(Theme { key: "Coldark-Dark", name: "Coldark-Dark", fg: "38;5;255", comment: "38;5;109", string: "38;5;114", keyword: "38;5;180", constant: "38;5;186", number: "38;5;186", function: "38;5;176", call: "38;5;219", parameter: "38;5;80", operator: "38;5;180", json_key: "38;5;114", type_name: "38;5;219", line_no: "38;5;109", grid: "38;5;109", header: "", addition: "38;5;114", deletion: "38;5;167", highlight_bg: "48;5;236;38;5;109", })
-    v.push(Theme { key: "DarkNeon", name: "DarkNeon", fg: "38;5;231", comment: "38;5;244", string: "38;5;191", keyword: "38;5;186", constant: "38;5;114", number: "1;38;5;207", function: "38;5;231", call: "38;5;186", parameter: "38;5;189", operator: "38;5;248", json_key: "38;5;191", type_name: "38;5;229", line_no: "38;5;238", grid: "38;5;238", header: "", addition: "38;5;231", deletion: "38;5;231", highlight_bg: "48;5;231;38;5;244", })
-    v.push(Theme { key: "Dracula", name: "Dracula", fg: "38;5;231", comment: "38;5;61", string: "38;5;228", keyword: "38;5;117", constant: "38;5;141", number: "38;5;141", function: "38;5;84", call: "38;5;117", parameter: "38;5;215", operator: "38;5;212", json_key: "38;5;228", type_name: "38;5;81", line_no: "38;5;238", grid: "38;5;238", header: "", addition: "38;5;84", deletion: "38;5;212", highlight_bg: "48;5;238;38;5;61", })
-    v.push(Theme { key: "GitHub", name: "GitHub", fg: "38;5;236", comment: "38;5;246", string: "38;5;24", keyword: "38;5;125", constant: "38;5;31", number: "38;5;31", function: "38;5;97", call: "38;5;31", parameter: "38;5;31", operator: "38;5;125", json_key: "38;5;24", type_name: "38;5;31", line_no: "38;5;238", grid: "38;5;238", header: "", addition: "38;5;22", deletion: "38;5;88", highlight_bg: "48;5;230;38;5;246", })
-    v.push(Theme { key: "Monokai Extended", name: "Monokai Extended", fg: "38;5;231", comment: "38;5;242", string: "38;5;186", keyword: "38;5;81", constant: "38;5;141", number: "38;5;141", function: "38;5;149", call: "38;5;81", parameter: "38;5;208", operator: "38;5;203", json_key: "38;5;208", type_name: "38;5;149", line_no: "38;5;246", grid: "38;5;246", header: "", addition: "38;5;149", deletion: "38;5;203", highlight_bg: "48;5;236;38;5;242", })
-    v.push(Theme { key: "Monokai Extended Bright", name: "Monokai Extended Bright", fg: "38;5;231", comment: "38;5;242", string: "38;5;186", keyword: "38;5;81", constant: "38;5;141", number: "38;5;141", function: "38;5;149", call: "38;5;81", parameter: "38;5;208", operator: "38;5;203", json_key: "38;5;186", type_name: "38;5;81", line_no: "38;5;238", grid: "38;5;238", header: "", addition: "38;5;149", deletion: "38;5;203", highlight_bg: "48;5;237;38;5;242", })
-    v.push(Theme { key: "Monokai Extended Light", name: "Monokai Extended Light", fg: "38;5;238", comment: "38;5;242", string: "38;5;101", keyword: "38;5;31", constant: "38;5;60", number: "38;5;60", function: "38;5;70", call: "38;5;31", parameter: "38;5;166", operator: "38;5;197", json_key: "38;5;101", type_name: "38;5;31", line_no: "38;5;246", grid: "38;5;246", header: "", addition: "38;5;70", deletion: "38;5;197", highlight_bg: "48;5;188;38;5;242", })
-    v.push(Theme { key: "Monokai Extended Origin", name: "Monokai Extended Origin", fg: "38;5;231", comment: "38;5;242", string: "38;5;186", keyword: "38;5;81", constant: "38;5;141", number: "38;5;141", function: "38;5;149", call: "38;5;81", parameter: "38;5;208", operator: "38;5;203", json_key: "38;5;186", type_name: "38;5;81", line_no: "38;5;231", grid: "38;5;231", header: "", addition: "38;5;149", deletion: "38;5;203", highlight_bg: "48;5;237;38;5;242", })
-    v.push(Theme { key: "Nord", name: "Nord", fg: "38;5;253", comment: "38;5;60", string: "38;5;144", keyword: "38;5;109", constant: "38;5;109", number: "38;5;139", function: "38;5;110", call: "38;5;110", parameter: "38;5;253", operator: "38;5;109", json_key: "38;5;144", type_name: "38;5;109", line_no: "38;5;253", grid: "38;5;253", header: "", addition: "38;5;144", deletion: "38;5;131", highlight_bg: "48;5;239;38;5;60", })
-    v.push(Theme { key: "OneHalfDark", name: "OneHalfDark", fg: "38;5;254", comment: "38;5;241", string: "38;5;114", keyword: "38;5;176", constant: "38;5;180", number: "38;5;180", function: "38;5;75", call: "38;5;75", parameter: "38;5;168", operator: "38;5;176", json_key: "38;5;114", type_name: "38;5;254", line_no: "38;5;247", grid: "38;5;247", header: "", addition: "38;5;114", deletion: "38;5;168", highlight_bg: "48;5;237;38;5;241", })
-    v.push(Theme { key: "OneHalfLight", name: "OneHalfLight", fg: "38;5;237", comment: "38;5;247", string: "38;5;71", keyword: "38;5;133", constant: "38;5;136", number: "38;5;136", function: "38;5;31", call: "38;5;31", parameter: "38;5;167", operator: "38;5;133", json_key: "38;5;71", type_name: "38;5;237", line_no: "38;5;188", grid: "38;5;188", header: "", addition: "38;5;114", deletion: "38;5;168", highlight_bg: "48;5;255;38;5;247", })
-    v.push(Theme { key: "Solarized (dark)", name: "Solarized (dark)", fg: "38;5;66", comment: "38;5;242", string: "38;5;72", keyword: "38;5;68", constant: "38;5;136", number: "38;5;62", function: "38;5;136", call: "38;5;100", parameter: "38;5;68", operator: "38;5;66", json_key: "38;5;72", type_name: "38;5;100", line_no: "38;5;238", grid: "38;5;238", header: "", addition: "38;5;100", deletion: "38;5;167", highlight_bg: "48;5;45;38;5;242", })
-    v.push(Theme { key: "Solarized (light)", name: "Solarized (light)", fg: "38;5;66", comment: "38;5;247", string: "38;5;72", keyword: "38;5;68", constant: "38;5;136", number: "38;5;62", function: "38;5;136", call: "38;5;100", parameter: "38;5;68", operator: "38;5;66", json_key: "38;5;72", type_name: "38;5;100", line_no: "38;5;238", grid: "38;5;238", header: "", addition: "38;5;100", deletion: "38;5;167", highlight_bg: "48;5;237;38;5;247", })
-    v.push(Theme { key: "Sublime Snazzy", name: "Sublime Snazzy", fg: "38;5;231", comment: "38;5;242", string: "38;5;229", keyword: "38;5;123", constant: "38;5;84", number: "38;5;255", function: "38;5;123", call: "38;5;229", parameter: "38;5;205", operator: "38;5;203", json_key: "38;5;229", type_name: "38;5;229", line_no: "38;5;238", grid: "38;5;238", header: "", addition: "38;5;231", deletion: "38;5;231", highlight_bg: "48;5;16;38;5;242", })
-    v.push(Theme { key: "TwoDark", name: "TwoDark", fg: "38;5;249", comment: "38;5;241", string: "38;5;114", keyword: "38;5;176", constant: "38;5;179", number: "38;5;179", function: "38;5;75", call: "38;5;73", parameter: "38;5;168", operator: "38;5;249", json_key: "38;5;168", type_name: "38;5;249", line_no: "38;5;243", grid: "38;5;243", header: "", addition: "38;5;114", deletion: "38;5;168", highlight_bg: "48;5;236;38;5;241", })
-    v.push(Theme { key: "ansi", name: "ansi", fg: "", comment: "32", string: "32", keyword: "35", constant: "33", number: "33", function: "34", call: "36", parameter: "36", operator: "35", json_key: "34", type_name: "33", line_no: "", grid: "", header: "", addition: "32", deletion: "31", highlight_bg: "", })
-    v.push(Theme { key: "base16", name: "base16", fg: "37", comment: "38;5;8", string: "32", keyword: "35", constant: "38;5;9", number: "38;5;9", function: "34", call: "36", parameter: "37", operator: "37", json_key: "32", type_name: "37", line_no: "38;5;8", grid: "38;5;8", header: "", addition: "32", deletion: "31", highlight_bg: "48;5;8;38;5;8", })
-    v.push(Theme { key: "base16-256", name: "base16-256", fg: "37", comment: "38;5;8", string: "32", keyword: "35", constant: "38;5;16", number: "38;5;16", function: "34", call: "36", parameter: "37", operator: "37", json_key: "32", type_name: "37", line_no: "38;5;8", grid: "38;5;8", header: "", addition: "32", deletion: "31", highlight_bg: "48;5;8;38;5;8", })
-    v.push(Theme { key: "gruvbox-dark", name: "gruvbox-dark", fg: "38;5;230", comment: "38;5;102", string: "38;5;143", keyword: "38;5;108", constant: "38;5;175", number: "38;5;175", function: "38;5;143", call: "38;5;108", parameter: "38;5;230", operator: "38;5;108", json_key: "38;5;143", type_name: "38;5;215", line_no: "38;5;102", grid: "38;5;102", header: "", addition: "38;5;143", deletion: "38;5;203", highlight_bg: "48;5;237;38;5;102", })
-    v.push(Theme { key: "gruvbox-light", name: "gruvbox-light", fg: "38;5;235", comment: "38;5;102", string: "38;5;100", keyword: "38;5;65", constant: "38;5;95", number: "38;5;95", function: "38;5;100", call: "38;5;65", parameter: "38;5;235", operator: "38;5;65", json_key: "38;5;100", type_name: "38;5;136", line_no: "38;5;102", grid: "38;5;102", header: "", addition: "38;5;100", deletion: "38;5;124", highlight_bg: "48;5;223;38;5;102", })
-    v.push(Theme { key: "zenburn", name: "zenburn", fg: "38;5;253", comment: "38;5;108", string: "38;5;174", keyword: "38;5;229", constant: "1;38;5;187", number: "1;38;5;116", function: "38;5;228", call: "38;5;228", parameter: "38;5;253", operator: "38;5;255", json_key: "38;5;174", type_name: "38;5;229", line_no: "38;5;253", grid: "38;5;253", header: "", addition: "38;5;72", deletion: "38;5;167", highlight_bg: "48;5;234;38;5;151", })
+    v.push(Theme { key: "1337", name: "1337", fg: "38;5;231", comment: "38;5;242", string: "38;5;223", keyword: "38;5;223", constant: "38;5;209", number: "38;5;216", function: "38;5;117", call: "38;5;68", parameter: "38;5;209", heading: "38;5;219", markup_code: "38;5;231", bullet: "38;5;231", operator: "38;5;203", json_key: "38;5;223", type_name: "38;5;223", line_no: "38;5;238", grid: "38;5;238", header: "", addition: "38;5;149", deletion: "38;5;203", highlight_bg: "48;5;237;38;5;242", })
+    v.push(Theme { key: "Catppuccin Frappe", name: "Catppuccin Frappe", fg: "38;5;109", comment: "38;5;109", string: "38;5;150", keyword: "38;5;182", constant: "38;5;174", number: "38;5;216", function: "38;5;111", call: "38;5;111", parameter: "38;5;175", heading: "38;5;115", markup_code: "38;5;189", bullet: "38;5;109", operator: "38;5;115", json_key: "38;5;111", type_name: "38;5;186", line_no: "38;5;103", grid: "38;5;103", header: "", addition: "38;5;150", deletion: "38;5;174", highlight_bg: "48;5;238;38;5;109", })
+    v.push(Theme { key: "Catppuccin Latte", name: "Catppuccin Latte", fg: "38;5;102", comment: "38;5;102", string: "38;5;71", keyword: "38;5;99", constant: "38;5;161", number: "38;5;202", function: "38;5;27", call: "38;5;27", parameter: "38;5;167", heading: "38;5;30", markup_code: "38;5;239", bullet: "38;5;102", operator: "38;5;30", json_key: "38;5;27", type_name: "38;5;172", line_no: "38;5;246", grid: "38;5;246", header: "", addition: "38;5;71", deletion: "38;5;161", highlight_bg: "48;5;252;38;5;102", })
+    v.push(Theme { key: "Catppuccin Macchiato", name: "Catppuccin Macchiato", fg: "38;5;247", comment: "38;5;247", string: "38;5;150", keyword: "38;5;183", constant: "38;5;210", number: "38;5;216", function: "38;5;111", call: "38;5;111", parameter: "38;5;211", heading: "38;5;116", markup_code: "38;5;189", bullet: "38;5;247", operator: "38;5;116", json_key: "38;5;111", type_name: "38;5;223", line_no: "38;5;103", grid: "38;5;103", header: "", addition: "38;5;150", deletion: "38;5;210", highlight_bg: "48;5;237;38;5;247", })
+    v.push(Theme { key: "Catppuccin Mocha", name: "Catppuccin Mocha", fg: "38;5;247", comment: "38;5;247", string: "38;5;151", keyword: "38;5;183", constant: "38;5;211", number: "38;5;216", function: "38;5;111", call: "38;5;111", parameter: "38;5;217", heading: "38;5;116", markup_code: "38;5;189", bullet: "38;5;247", operator: "38;5;116", json_key: "38;5;111", type_name: "38;5;223", line_no: "38;5;103", grid: "38;5;103", header: "", addition: "38;5;151", deletion: "38;5;211", highlight_bg: "48;5;236;38;5;247", })
+    v.push(Theme { key: "Coldark-Cold", name: "Coldark-Cold", fg: "38;5;234", comment: "38;5;239", string: "38;5;22", keyword: "38;5;130", constant: "38;5;94", number: "38;5;94", function: "38;5;91", call: "38;5;127", parameter: "38;5;23", heading: "1;38;5;24", markup_code: "38;5;23", bullet: "38;5;127", operator: "38;5;130", json_key: "38;5;22", type_name: "38;5;127", line_no: "38;5;239", grid: "38;5;239", header: "", addition: "38;5;22", deletion: "38;5;131", highlight_bg: "48;5;253;38;5;239", })
+    v.push(Theme { key: "Coldark-Dark", name: "Coldark-Dark", fg: "38;5;255", comment: "38;5;109", string: "38;5;114", keyword: "38;5;180", constant: "38;5;186", number: "38;5;186", function: "38;5;176", call: "38;5;219", parameter: "38;5;80", heading: "1;38;5;74", markup_code: "38;5;80", bullet: "38;5;219", operator: "38;5;180", json_key: "38;5;114", type_name: "38;5;219", line_no: "38;5;109", grid: "38;5;109", header: "", addition: "38;5;114", deletion: "38;5;167", highlight_bg: "48;5;236;38;5;109", })
+    v.push(Theme { key: "DarkNeon", name: "DarkNeon", fg: "38;5;231", comment: "38;5;244", string: "38;5;191", keyword: "38;5;186", constant: "38;5;114", number: "1;38;5;207", function: "38;5;231", call: "38;5;186", parameter: "38;5;189", heading: "38;5;224", markup_code: "38;5;67", bullet: "38;5;187", operator: "38;5;248", json_key: "38;5;191", type_name: "38;5;229", line_no: "38;5;238", grid: "38;5;238", header: "", addition: "38;5;231", deletion: "38;5;231", highlight_bg: "48;5;231;38;5;244", })
+    v.push(Theme { key: "Dracula", name: "Dracula", fg: "38;5;231", comment: "38;5;61", string: "38;5;228", keyword: "38;5;117", constant: "38;5;141", number: "38;5;141", function: "38;5;84", call: "38;5;117", parameter: "38;5;215", heading: "38;5;117", markup_code: "38;5;84", bullet: "38;5;212", operator: "38;5;212", json_key: "38;5;228", type_name: "38;5;81", line_no: "38;5;238", grid: "38;5;238", header: "", addition: "38;5;84", deletion: "38;5;212", highlight_bg: "48;5;238;38;5;61", })
+    v.push(Theme { key: "GitHub", name: "GitHub", fg: "38;5;236", comment: "38;5;246", string: "38;5;24", keyword: "38;5;125", constant: "38;5;31", number: "38;5;31", function: "38;5;97", call: "38;5;31", parameter: "38;5;31", heading: "38;5;236", markup_code: "38;5;236", bullet: "38;5;236", operator: "38;5;125", json_key: "38;5;24", type_name: "38;5;31", line_no: "38;5;238", grid: "38;5;238", header: "", addition: "38;5;22", deletion: "38;5;88", highlight_bg: "48;5;230;38;5;246", })
+    v.push(Theme { key: "Monokai Extended", name: "Monokai Extended", fg: "38;5;231", comment: "38;5;242", string: "38;5;186", keyword: "38;5;81", constant: "38;5;141", number: "38;5;141", function: "38;5;149", call: "38;5;81", parameter: "38;5;208", heading: "38;5;208", markup_code: "38;5;203", bullet: "38;5;243", operator: "38;5;203", json_key: "38;5;208", type_name: "38;5;149", line_no: "38;5;246", grid: "38;5;246", header: "", addition: "38;5;149", deletion: "38;5;203", highlight_bg: "48;5;236;38;5;242", })
+    v.push(Theme { key: "Monokai Extended Bright", name: "Monokai Extended Bright", fg: "38;5;231", comment: "38;5;242", string: "38;5;186", keyword: "38;5;81", constant: "38;5;141", number: "38;5;141", function: "38;5;149", call: "38;5;81", parameter: "38;5;208", heading: "38;5;208", markup_code: "38;5;203", bullet: "38;5;247", operator: "38;5;203", json_key: "38;5;186", type_name: "38;5;81", line_no: "38;5;238", grid: "38;5;238", header: "", addition: "38;5;149", deletion: "38;5;203", highlight_bg: "48;5;237;38;5;242", })
+    v.push(Theme { key: "Monokai Extended Light", name: "Monokai Extended Light", fg: "38;5;238", comment: "38;5;242", string: "38;5;101", keyword: "38;5;31", constant: "38;5;60", number: "38;5;60", function: "38;5;70", call: "38;5;31", parameter: "38;5;166", heading: "38;5;166", markup_code: "38;5;203", bullet: "38;5;238", operator: "38;5;197", json_key: "38;5;101", type_name: "38;5;31", line_no: "38;5;246", grid: "38;5;246", header: "", addition: "38;5;70", deletion: "38;5;197", highlight_bg: "48;5;188;38;5;242", })
+    v.push(Theme { key: "Monokai Extended Origin", name: "Monokai Extended Origin", fg: "38;5;231", comment: "38;5;242", string: "38;5;186", keyword: "38;5;81", constant: "38;5;141", number: "38;5;141", function: "38;5;149", call: "38;5;81", parameter: "38;5;208", heading: "38;5;208", markup_code: "38;5;203", bullet: "38;5;231", operator: "38;5;203", json_key: "38;5;186", type_name: "38;5;81", line_no: "38;5;231", grid: "38;5;231", header: "", addition: "38;5;149", deletion: "38;5;203", highlight_bg: "48;5;237;38;5;242", })
+    v.push(Theme { key: "Nord", name: "Nord", fg: "38;5;253", comment: "38;5;60", string: "38;5;144", keyword: "38;5;109", constant: "38;5;109", number: "38;5;139", function: "38;5;110", call: "38;5;110", parameter: "38;5;253", heading: "38;5;110", markup_code: "38;5;109", bullet: "38;5;109", operator: "38;5;109", json_key: "38;5;144", type_name: "38;5;109", line_no: "38;5;253", grid: "38;5;253", header: "", addition: "38;5;144", deletion: "38;5;131", highlight_bg: "48;5;239;38;5;60", })
+    v.push(Theme { key: "OneHalfDark", name: "OneHalfDark", fg: "38;5;254", comment: "38;5;241", string: "38;5;114", keyword: "38;5;176", constant: "38;5;180", number: "38;5;180", function: "38;5;75", call: "38;5;75", parameter: "38;5;168", heading: "38;5;75", markup_code: "38;5;114", bullet: "38;5;254", operator: "38;5;176", json_key: "38;5;114", type_name: "38;5;254", line_no: "38;5;247", grid: "38;5;247", header: "", addition: "38;5;114", deletion: "38;5;168", highlight_bg: "48;5;237;38;5;241", })
+    v.push(Theme { key: "OneHalfLight", name: "OneHalfLight", fg: "38;5;237", comment: "38;5;247", string: "38;5;71", keyword: "38;5;133", constant: "38;5;136", number: "38;5;136", function: "38;5;31", call: "38;5;31", parameter: "38;5;167", heading: "38;5;31", markup_code: "38;5;71", bullet: "38;5;237", operator: "38;5;133", json_key: "38;5;71", type_name: "38;5;237", line_no: "38;5;188", grid: "38;5;188", header: "", addition: "38;5;114", deletion: "38;5;168", highlight_bg: "48;5;255;38;5;247", })
+    v.push(Theme { key: "Solarized (dark)", name: "Solarized (dark)", fg: "38;5;66", comment: "38;5;242", string: "38;5;72", keyword: "38;5;68", constant: "38;5;136", number: "38;5;62", function: "38;5;136", call: "38;5;100", parameter: "38;5;68", heading: "1;38;5;166", markup_code: "38;5;246", bullet: "38;5;246", operator: "38;5;66", json_key: "38;5;72", type_name: "38;5;100", line_no: "38;5;238", grid: "38;5;238", header: "", addition: "38;5;100", deletion: "38;5;167", highlight_bg: "48;5;45;38;5;242", })
+    v.push(Theme { key: "Solarized (light)", name: "Solarized (light)", fg: "38;5;66", comment: "38;5;247", string: "38;5;72", keyword: "38;5;68", constant: "38;5;136", number: "38;5;62", function: "38;5;136", call: "38;5;100", parameter: "38;5;68", heading: "1;38;5;166", markup_code: "38;5;66", bullet: "38;5;66", operator: "38;5;66", json_key: "38;5;72", type_name: "38;5;100", line_no: "38;5;238", grid: "38;5;238", header: "", addition: "38;5;100", deletion: "38;5;167", highlight_bg: "48;5;237;38;5;247", })
+    v.push(Theme { key: "Sublime Snazzy", name: "Sublime Snazzy", fg: "38;5;231", comment: "38;5;242", string: "38;5;229", keyword: "38;5;123", constant: "38;5;84", number: "38;5;255", function: "38;5;123", call: "38;5;229", parameter: "38;5;205", heading: "38;5;231", markup_code: "38;5;231", bullet: "38;5;231", operator: "38;5;203", json_key: "38;5;229", type_name: "38;5;229", line_no: "38;5;238", grid: "38;5;238", header: "", addition: "38;5;231", deletion: "38;5;231", highlight_bg: "48;5;16;38;5;242", })
+    v.push(Theme { key: "TwoDark", name: "TwoDark", fg: "38;5;249", comment: "38;5;241", string: "38;5;114", keyword: "38;5;176", constant: "38;5;179", number: "38;5;179", function: "38;5;75", call: "38;5;73", parameter: "38;5;168", heading: "38;5;75", markup_code: "38;5;114", bullet: "38;5;168", operator: "38;5;249", json_key: "38;5;168", type_name: "38;5;249", line_no: "38;5;243", grid: "38;5;243", header: "", addition: "38;5;114", deletion: "38;5;168", highlight_bg: "48;5;236;38;5;241", })
+    v.push(Theme { key: "ansi", name: "ansi", fg: "", comment: "32", string: "32", keyword: "35", constant: "33", number: "33", function: "34", call: "36", parameter: "36", heading: "34", markup_code: "32", bullet: "", operator: "35", json_key: "34", type_name: "33", line_no: "", grid: "", header: "", addition: "32", deletion: "31", highlight_bg: "", })
+    v.push(Theme { key: "base16", name: "base16", fg: "37", comment: "38;5;8", string: "32", keyword: "35", constant: "38;5;9", number: "38;5;9", function: "34", call: "36", parameter: "37", heading: "34", markup_code: "32", bullet: "37", operator: "37", json_key: "32", type_name: "37", line_no: "38;5;8", grid: "38;5;8", header: "", addition: "32", deletion: "31", highlight_bg: "48;5;8;38;5;8", })
+    v.push(Theme { key: "base16-256", name: "base16-256", fg: "37", comment: "38;5;8", string: "32", keyword: "35", constant: "38;5;16", number: "38;5;16", function: "34", call: "36", parameter: "37", heading: "34", markup_code: "32", bullet: "37", operator: "37", json_key: "32", type_name: "37", line_no: "38;5;8", grid: "38;5;8", header: "", addition: "32", deletion: "31", highlight_bg: "48;5;8;38;5;8", })
+    v.push(Theme { key: "gruvbox-dark", name: "gruvbox-dark", fg: "38;5;230", comment: "38;5;102", string: "38;5;143", keyword: "38;5;108", constant: "38;5;175", number: "38;5;175", function: "38;5;143", call: "38;5;108", parameter: "38;5;230", heading: "38;5;143", markup_code: "38;5;215", bullet: "38;5;66", operator: "38;5;108", json_key: "38;5;143", type_name: "38;5;215", line_no: "38;5;102", grid: "38;5;102", header: "", addition: "38;5;143", deletion: "38;5;203", highlight_bg: "48;5;237;38;5;102", })
+    v.push(Theme { key: "gruvbox-light", name: "gruvbox-light", fg: "38;5;235", comment: "38;5;102", string: "38;5;100", keyword: "38;5;65", constant: "38;5;95", number: "38;5;95", function: "38;5;100", call: "38;5;65", parameter: "38;5;235", heading: "38;5;100", markup_code: "38;5;136", bullet: "38;5;66", operator: "38;5;65", json_key: "38;5;100", type_name: "38;5;136", line_no: "38;5;102", grid: "38;5;102", header: "", addition: "38;5;100", deletion: "38;5;124", highlight_bg: "48;5;223;38;5;102", })
+    v.push(Theme { key: "zenburn", name: "zenburn", fg: "38;5;253", comment: "38;5;108", string: "38;5;174", keyword: "38;5;229", constant: "1;38;5;187", number: "1;38;5;116", function: "38;5;228", call: "38;5;228", parameter: "38;5;253", heading: "1;38;5;187", markup_code: "38;5;223", bullet: "1;38;5;253", operator: "38;5;255", json_key: "38;5;174", type_name: "38;5;229", line_no: "38;5;253", grid: "38;5;253", header: "", addition: "38;5;72", deletion: "38;5;167", highlight_bg: "48;5;234;38;5;151", })
     v
 }
 
@@ -291,43 +296,91 @@ fn markdown_line(line: str, theme: Theme, state: HighlightState) -> (str, Highli
     if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
         return (paint(line, theme.string), state)
     }
-    if trimmed.starts_with("#") {
-        return (paint(line, theme.keyword), state)
+    if trimmed.starts_with("#") && !state.in_inline_code && !state.in_bold {
+        return (paint(line, theme.heading), state)
     }
-    if trimmed.starts_with(">") {
-        return (paint(line, theme.comment), state)
-    }
-    // Inline code spans and emphasis markers get token colors; plain text keeps fg.
     let out_s = ""
     let plain = ""
     let i: u64 = 0u64
+    let in_code = state.in_inline_code
+    let in_bold = state.in_bold
+    let bold_code = if theme.markup_code.is_empty() { "1".clone() } else { "1;${theme.markup_code}" }
+    // Leading list bullet gets the markup bullet color; the rest stays scannable.
+    let ws: u64 = 0u64
+    if !in_code && !in_bold {
+        while ws < bytes.len() && (bytes[ws] == 32u8 || bytes[ws] == 9u8) { ws += 1u64 }
+        if ws + 1u64 < bytes.len() && (bytes[ws] == 45u8 || bytes[ws] == 42u8 || bytes[ws] == 43u8) && bytes[ws + 1u64] == 32u8 {
+            if ws > 0u64 { push_painted(mut out_s, line[0u64..ws], theme.fg) }
+            push_painted(mut out_s, line[ws..ws + 1u64], theme.bullet)
+            i = ws + 1u64
+        }
+    }
     while i < bytes.len() {
-        if bytes[i] == 96u8 {
-            out_s = "${out_s}${paint(plain, theme.fg)}"
-            plain = ""
-            let j = i + 1u64
-            let close = find_tok(bytes, j, "`")
+        if in_code {
+            let close = find_tok(bytes, i, "`")
             if close < bytes.len() {
-                out_s = "${out_s}${paint(line[i..close + 1u64].clone(), theme.string)}"
+                push_painted(mut out_s, line[i..close + 1u64], theme.markup_code)
+                i = close + 1u64
+                in_code = false
+            } else {
+                push_painted(mut out_s, line[i..bytes.len()], theme.markup_code)
+                i = bytes.len()
+            }
+            continue
+        }
+        if in_bold {
+            let close = find_tok(bytes, i, "**")
+            if close < bytes.len() {
+                push_painted(mut out_s, line[i..close + 2u64], bold_code)
+                i = close + 2u64
+                in_bold = false
+            } else {
+                push_painted(mut out_s, line[i..bytes.len()], bold_code)
+                i = bytes.len()
+            }
+            continue
+        }
+        if bytes[i] == 96u8 {
+            push_painted(mut out_s, plain, theme.fg)
+            plain = ""
+            let close = find_tok(bytes, i + 1u64, "`")
+            if close < bytes.len() {
+                push_painted(mut out_s, line[i..close + 1u64], theme.markup_code)
                 i = close + 1u64
             } else {
-                out_s = "${out_s}${paint(line[i..bytes.len()].clone(), theme.string)}"
+                push_painted(mut out_s, line[i..bytes.len()], theme.markup_code)
                 i = bytes.len()
+                in_code = true
+            }
+            continue
+        }
+        if bytes[i] == 42u8 && i + 1u64 < bytes.len() && bytes[i + 1u64] == 42u8 {
+            push_painted(mut out_s, plain, theme.fg)
+            plain = ""
+            let close = find_tok(bytes, i + 2u64, "**")
+            if close < bytes.len() {
+                push_painted(mut out_s, line[i..close + 2u64], bold_code)
+                i = close + 2u64
+            } else {
+                push_painted(mut out_s, line[i..bytes.len()], bold_code)
+                i = bytes.len()
+                in_bold = true
             }
             continue
         }
         if bytes[i] >= 0x80u8 {
             let n = utf8_seq_len(bytes[i])
             let end = if i + n <= bytes.len() { i + n } else { bytes.len() }
-            plain = "${plain}${line[i..end]}"
+            plain.push(line[i..end])
             i = end
             continue
         }
-        plain = "${plain}${line[i..i + 1u64]}"
+        plain.push(line[i..i + 1u64])
         i += 1u64
     }
-    out_s = "${out_s}${paint(plain, theme.fg)}"
-    (out_s, state)
+    push_painted(mut out_s, plain, theme.fg)
+    let next = HighlightState { in_block: state.in_block, in_inline_code: in_code, in_bold: in_bold }
+    (out_s, next)
 }
 
 fn is_def_keyword(s: str) -> bool {

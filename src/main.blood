@@ -1,7 +1,14 @@
 /// red_bat - a native Blood rewrite of bat, starting with the core pretty-printer.
 namespace red_bat
 
-const VERSION: str = "0.1.0"
+pub extern service TtyProbe {
+    fn stdout_is_tty() -> i32 = "red_bat_stdout_is_tty"
+    fn terminal_width() -> i32 = "red_bat_terminal_width"
+    fn terminal_height() -> i32 = "red_bat_terminal_height"
+    fn run_pager(cmd: std.ffi.CStr, data: [u8]) -> i32 = "red_bat_run_pager"
+}
+
+const VERSION: str = "0.1.1"
 
 pub struct RangeSpec {
     pub raw: str = ""
@@ -23,6 +30,7 @@ pub struct Options {
     pub wrap_set: bool = false,
     pub chop: bool = false,
     pub terminal_width: i64 = 0i64,
+    pub width_is_offset: bool = false,
     pub number: bool = false,
     pub number_nonblank: bool = false,
     pub color: u8 = 0u8,
@@ -106,12 +114,11 @@ fn parse_wrap(s: str) -> u8 {
 
 fn parse_width(s: str) -> i64 {
     if s.starts_with("+") {
-        let n = std.num.parse_i64(s[1u64..s.len()].clone()) ?? 0i64
-        return 80i64 + n
+        return std.num.parse_i64(s[1u64..s.len()].clone()) ?? 0i64
     }
     if s.starts_with("-") {
         let n = std.num.parse_i64(s[1u64..s.len()].clone()) ?? 0i64
-        return 80i64 - n
+        return -n
     }
     std.num.parse_i64(s) ?? 0i64
 }
@@ -132,7 +139,7 @@ fn parse_args(args: Vec<str>) -> (Options, u8, str) {
         if a == "--list-themes" { opts.list_themes = true }
         else if a == "-L" || a == "--list-languages" { opts.list_languages = true }
         else if a == "-A" || a == "--show-all" { opts.show_all = true }
-        else if a == "-p" || a == "--plain" { opts.plain_count += 1u64 }
+        else if a == "-p" || a == "--plain" { opts.plain_count += 1u64; if opts.plain_count >= 2u64 { opts.paging = 2u8 } }
         else if a == "-n" || a == "--number" { opts.number = true }
         else if a == "-b" || a == "--number-nonblank" { opts.number_nonblank = true }
         else if a == "-d" || a == "--diff" { opts.diff = true }
@@ -162,7 +169,7 @@ fn parse_args(args: Vec<str>) -> (Options, u8, str) {
             else if a == "--file-name" { opts.file_name = v }
             else if a == "--tabs" { opts.tabs = std.num.parse_u64(v) ?? 4u64; opts.tabs_set = true }
             else if a == "--wrap" { opts.wrap = parse_wrap(v); opts.wrap_set = true }
-            else if a == "--terminal-width" { opts.terminal_width = parse_width(v) }
+            else if a == "--terminal-width" { opts.terminal_width = parse_width(v); opts.width_is_offset = v.starts_with("+") || v.starts_with("-") }
             else if a == "--color" { opts.color = parse_when(v) }
             else if a == "--decorations" { opts.decorations = parse_when(v) }
             else if a == "--paging" { opts.paging = parse_when(v) }
@@ -192,7 +199,11 @@ fn parse_args(args: Vec<str>) -> (Options, u8, str) {
         else if a.starts_with("--file-name=") { opts.file_name = value_after(a, "--file-name") ?? "" }
         else if a.starts_with("--tabs=") { opts.tabs = std.num.parse_u64(value_after(a, "--tabs") ?? "4") ?? 4u64; opts.tabs_set = true }
         else if a.starts_with("--wrap=") { opts.wrap = parse_wrap(value_after(a, "--wrap") ?? "auto"); opts.wrap_set = true }
-        else if a.starts_with("--terminal-width=") { opts.terminal_width = parse_width(value_after(a, "--terminal-width") ?? "0") }
+        else if a.starts_with("--terminal-width=") {
+            let wv = value_after(a, "--terminal-width") ?? "0"
+            opts.terminal_width = parse_width(wv)
+            opts.width_is_offset = wv.starts_with("+") || wv.starts_with("-")
+        }
         else if a.starts_with("--color=") { opts.color = parse_when(value_after(a, "--color") ?? "auto") }
         else if a.starts_with("--decorations=") { opts.decorations = parse_when(value_after(a, "--decorations") ?? "auto") }
         else if a.starts_with("--paging=") { opts.paging = parse_when(value_after(a, "--paging") ?? "auto") }
@@ -229,7 +240,7 @@ fn parse_args(args: Vec<str>) -> (Options, u8, str) {
             let j: u64 = 1u64
             while j < bytes.len() {
                 let c = bytes[j]
-                if c == 112u8 { opts.plain_count += 1u64 }
+                if c == 112u8 { opts.plain_count += 1u64; if opts.plain_count >= 2u64 { opts.paging = 2u8 } }
                 else if c == 110u8 { opts.number = true }
                 else if c == 98u8 { opts.number_nonblank = true }
                 else if c == 65u8 { opts.show_all = true }
@@ -362,14 +373,38 @@ fn effective_style(opts: Options, deco: bool) -> Style needs { std.sys.Env } {
     base
 }
 
-fn terminal_width(opts: Options) -> u64 needs { std.sys.Env } {
-    if opts.terminal_width > 0i64 { return opts.terminal_width.to_u64() }
+fn detected_terminal_width() -> u64 needs { std.sys.Env, TtyProbe } {
+    let batw = std.sys.Env.var_non_empty("BAT_WIDTH")
+    if batw is .Some(v) {
+        let n = std.num.parse_i64(v) ?? 0i64
+        if n > 0i64 { return n.to_u64() }
+    }
+    let cols = TtyProbe.terminal_width()
+    if cols > 0i32 { return cols.to_u64() }
     let envw = std.sys.Env.var_non_empty("COLUMNS")
     if envw is .Some(v) {
         let n = std.num.parse_u64(v) ?? 0u64
         if n > 0u64 { return n }
     }
     80u64
+}
+
+pub fn resolve_terminal_width(opts: Options, detected: u64) -> u64 {
+    let base = detected
+    if opts.width_is_offset {
+        if opts.terminal_width >= 0i64 {
+            return base + opts.terminal_width.to_u64()
+        }
+        let sub = (-opts.terminal_width).to_u64()
+        if base > sub { return base - sub }
+        return 1u64
+    }
+    if opts.terminal_width > 0i64 { return opts.terminal_width.to_u64() }
+    base
+}
+
+fn terminal_width(opts: Options) -> u64 needs { std.sys.Env, TtyProbe } {
+    resolve_terminal_width(opts, detected_terminal_width())
 }
 
 pub fn resolve_ranges(specs: Vec<RangeSpec>, total: u64) -> Vec<Span> {
@@ -561,57 +596,131 @@ pub fn nonprintable(s: str, tabs: u64, caret: bool) -> str {
     out_s
 }
 
+pub fn cp_width(cp: u32) -> u64 {
+    if cp == 0u32 { return 0u64 }
+    if cp < 32u32 || (cp >= 0x7fu32 && cp < 0xa0u32) { return 0u64 }
+    if (cp >= 0x300u32 && cp <= 0x36fu32)
+        || (cp >= 0x1ab0u32 && cp <= 0x1affu32)
+        || (cp >= 0xfe00u32 && cp <= 0xfe0fu32)
+        || cp == 0x200du32 {
+        return 0u64
+    }
+    if (cp >= 0x1100u32 && cp <= 0x115fu32)
+        || (cp >= 0x2e80u32 && cp <= 0xa4cfu32)
+        || (cp >= 0xac00u32 && cp <= 0xd7a3u32)
+        || (cp >= 0xf900u32 && cp <= 0xfaffu32)
+        || (cp >= 0x1f000u32 && cp <= 0x1faffu32)
+        || (cp >= 0x20000u32 && cp <= 0x3fffdu32) {
+        2u64
+    } else {
+        1u64
+    }
+}
+
+pub fn display_width(s: str) -> u64 {
+    let n = s.len()
+    let at: u64 = 0u64
+    let w: u64 = 0u64
+    while at < n {
+        let d = std.text.decode_char(s, at)
+        w += cp_width(d.c)
+        at += d.len
+    }
+    w
+}
+
+fn fit_prefix_end(s: str, width: u64) -> u64 {
+    let n = s.len()
+    let at: u64 = 0u64
+    let cols: u64 = 0u64
+    let end: u64 = 0u64
+    while at < n {
+        let d = std.text.decode_char(s, at)
+        let cw = cp_width(d.c)
+        if cols > 0u64 && cols + cw > width { break }
+        if cols == 0u64 && cw > width {
+            return at + d.len
+        }
+        cols += cw
+        at += d.len
+        end = at
+    }
+    end
+}
+
 pub fn wrap_line(s: str, width: u64, mode: u8) -> Vec<str> {
     let out_lines: Vec<str> = []
     if width == 0u64 || mode == 1u8 {
         out_lines.push(s.clone())
         return out_lines
     }
-    if s.len() <= width && mode != 2u8 {
+    if mode == 2u8 {
+        let n = s.len()
+        let at: u64 = 0u64
+        let start: u64 = 0u64
+        let cur: u64 = 0u64
+        while at < n {
+            let d = std.text.decode_char(s, at)
+            let cw = cp_width(d.c)
+            if cur > 0u64 && cur + cw > width {
+                out_lines.push(s[start..at].clone())
+                start = at
+                cur = 0u64
+            }
+            cur += cw
+            at += d.len
+        }
+        if at > start || out_lines.is_empty() { out_lines.push(s[start..at].clone()) }
+        return out_lines
+    }
+    if display_width(s) <= width {
         out_lines.push(s.clone())
         return out_lines
     }
-    if mode == 3u8 {
-        let rest = s.clone()
-        while rest.len() > width {
-            let b: [u8] = rest
-            let limit = width
-            let cut = limit
-            let skip = false
-            if limit < b.len() && (b[limit] == 32u8 || b[limit] == 9u8) {
-                cut = limit
+    let rest = s.clone()
+    while display_width(rest) > width {
+        let rb: [u8] = rest
+        let limit = fit_prefix_end(rest, width)
+        let cut = limit
+        let skip = false
+        if limit < rb.len() && (rb[limit] == 32u8 || rb[limit] == 9u8) {
+            cut = limit
+            skip = true
+        } else {
+            let leading = first_nonspace(rb)
+            let scan: u64 = leading
+            let found = false
+            let last_space: u64 = 0u64
+            while scan < limit {
+                let d = std.text.decode_char(rest, scan)
+                let next = scan + d.len
+                if next <= limit && (d.c == 32u32 || d.c == 9u32) {
+                    last_space = scan
+                    found = true
+                }
+                scan = next
+            }
+            if found && last_space > leading {
+                cut = last_space
                 skip = true
             } else {
-                let leading = first_nonspace(b)
-                let k = limit
-                let found = false
-                while k > leading {
-                    if b[k - 1u64] == 32u8 || b[k - 1u64] == 9u8 { cut = k - 1u64; found = true; break }
-                    k -= 1u64
-                }
-                if found && cut > leading {
-                    skip = true
-                } else {
-                    cut = limit
-                    while cut > 0u64 && cut < b.len() && (b[cut] & 0xc0u8) == 0x80u8 { cut -= 1u64 }
-                }
+                cut = limit
             }
-            out_lines.push(rest[0u64..cut].clone())
-            let next_start = if skip { cut + 1u64 } else { cut }
+        }
+        if cut == 0u64 {
+            // A single codepoint wider than the available width still advances.
+            let d = std.text.decode_char(rest, 0u64)
+            cut = d.len
+        }
+        out_lines.push(rest[0u64..cut].clone())
+        let next_start = if skip { cut + 1u64 } else { cut }
+        if next_start >= rb.len() {
+            rest = "".clone()
+        } else {
             rest = rest[next_start..rest.len()].clone()
         }
-        if !rest.is_empty() || out_lines.is_empty() { out_lines.push(rest) }
-        return out_lines
     }
-    let b: [u8] = s
-    let pos: u64 = 0u64
-    while pos < b.len() {
-        let end = if pos + width < b.len() { pos + width } else { b.len() }
-        while end > pos && end < b.len() && (b[end] & 0xc0u8) == 0x80u8 { end -= 1u64 }
-        out_lines.push(s[pos..end].clone())
-        pos = end
-    }
-    if out_lines.is_empty() { out_lines.push("".clone()) }
+    if !rest.is_empty() || out_lines.is_empty() { out_lines.push(rest) }
     out_lines
 }
 
@@ -783,7 +892,7 @@ fn render_header_block(text: str, gutter: u64, width: u64, color: bool, theme: T
     out_s
 }
 
-fn render_file(data: Vec<u8>, display_name: str, opts: Options, langs: Vec<LangDef>, themes: Vec<Theme>, color: bool, deco: bool) -> str needs { std.sys.Stdio, std.sys.Env } {
+fn render_file(data: Vec<u8>, display_name: str, opts: Options, langs: Vec<LangDef>, themes: Vec<Theme>, color: bool, deco: bool) -> str needs { std.sys.Stdio, std.sys.Env, TtyProbe } {
     let theme = match find_theme_for(opts, themes.clone()) {
         .Some(t) => t,
         .None => themes[0u64].clone(),
@@ -886,7 +995,7 @@ fn render_file(data: Vec<u8>, display_name: str, opts: Options, langs: Vec<LangD
         let avail = if width > prefix_len { width - prefix_len } else { 1u64 }
         let use_wrap = deco && opts.wrap != 1u8
         let pieces: Vec<str> = if use_wrap {
-            wrap_line(content, avail, if opts.wrap == 0u8 { 3u8 } else { opts.wrap })
+            wrap_line(content, avail, if opts.wrap == 0u8 { 2u8 } else { opts.wrap })
         } else {
             let one: Vec<str> = []
             one.push(content.clone())
@@ -899,7 +1008,7 @@ fn render_file(data: Vec<u8>, display_name: str, opts: Options, langs: Vec<LangD
             if color {
                 let (h, ns) = highlight_line(piece, lang, theme, state)
                 colored = h
-                if pi + 1u64 == pieces.len() { state = ns }
+                state = ns
             }
             let hl = in_spans(hl_spans.clone(), ln)
             let prefix = ""
@@ -969,7 +1078,42 @@ fn print_themes(themes: Vec<Theme>) needs { std.sys.Stdio } {
     for t in themes { out("${t.name}\n") }
 }
 
+fn should_page(opts: Options) -> bool needs { std.sys.Env, TtyProbe } {
+    if opts.plain_count >= 2u64 || opts.paging == 2u8 { return false }
+    if opts.paging == 1u8 { return true }
+    let envp = std.sys.Env.var_non_empty("BAT_PAGING")
+    if envp is .Some(v) {
+        let lv = lower_owned(v)
+        if lv == "never" { return false }
+        if lv == "always" { return true }
+    }
+    TtyProbe.stdout_is_tty() != 0i32
+}
+
+fn pager_command(opts: Options) -> str needs { std.sys.Env } {
+    if !opts.pager.is_empty() { return opts.pager.clone() }
+    let batp = std.sys.Env.var_non_empty("BAT_PAGER")
+    if batp is .Some(v) { return v }
+    let p = std.sys.Env.var_non_empty("PAGER")
+    if p is .Some(v) { return v }
+    "less -R -F -K --no-init".clone()
+}
+
+fn send_to_pager(cmd: str, data: str) -> i32 needs { TtyProbe } {
+    provide { std.mem.Arena } {
+        let c = try { std.ffi.CStr.from_str(cmd)? } catch { std.Malformed { at } => { let _ = at; c"" } }
+        let bytes = std.bytes.of_str(data)
+        TtyProbe.run_pager(c, bytes.view_of())
+    }
+}
+
 pub fn main() -> u8 needs { std.sys.Host } {
+    provide { TtyProbe } {
+        return run_cli()
+    }
+}
+
+priv fn run_cli() -> u8 needs { std.sys.Host, TtyProbe } {
     let args = std.os.args()
     let (opts, status, message) = parse_args(args)
     if status != 0u8 {
@@ -998,7 +1142,10 @@ pub fn main() -> u8 needs { std.sys.Host } {
     let color = false
     if opts.color == 1u8 { color = true }
     else if opts.color == 2u8 { color = false }
-    else { color = tty }
+    else {
+        color = tty
+        if std.sys.Env.var_non_empty("NO_COLOR") is .Some(_) { color = false }
+    }
     let deco = false
     if opts.decorations == 1u8 { deco = true }
     else if opts.decorations == 2u8 { deco = false }
@@ -1028,6 +1175,11 @@ pub fn main() -> u8 needs { std.sys.Host } {
             output = "${output}${render_file(data, f.clone(), opts, langs.clone(), themes.clone(), color, deco)}"
         }
     }
-    out(output)
+    if should_page(opts) {
+        let cmd = pager_command(opts)
+        let _ = send_to_pager(cmd, output)
+    } else {
+        out(output)
+    }
     exit_code
 }

@@ -27,7 +27,7 @@ curl -fsSL https://raw.githubusercontent.com/hakergeniusz/red-bat/main/install.s
 
 Downloads the latest release for Linux x86_64/aarch64 or macOS arm64/x86_64,
 verifies its SHA-256 checksum, and installs `red-bat` to `~/.local/bin`
-(override with `BINDIR=/some/dir`; pin a version with `VERSION=0.1.0`).
+(override with `BINDIR=/some/dir`; pin a version with `VERSION=0.1.1`).
 
 ## Implemented in the first milestone
 
@@ -35,7 +35,9 @@ verifies its SHA-256 checksum, and installs `red-bat` to `~/.local/bin`
   detection with `-A`/`--binary=as-text` override, `-E/--quiet-empty`.
 - Styles: `plain`, `numbers` (`-n`), `number-nonblank` (`-b`), `default`,
   `full`, component lists and additive `+`/`-` style tweaks; grid borders,
-  `File:`/`Size:` headers, terminal-width-aware layout.
+  `File:`/`Size:` headers, terminal-width-aware layout (TTY ioctl width,
+  `COLUMNS`, `BAT_WIDTH`, and `+N`/`-N` offsets), CJK/Unicode display-width
+  wrapping, and `NO_COLOR` handling.
 - Line ranges (`-r/--line-range`) including `N`, `N:M`, open, `+N`, `-N:`
   and context forms; highlight ranges (`-H`) with decoration support.
 - Tab expansion (`--tabs`, 0 passes tabs through), `-A/--show-all` with
@@ -46,6 +48,8 @@ verifies its SHA-256 checksum, and installs `red-bat` to `~/.local/bin`
   Bash, JavaScript/TypeScript, JSON, TOML, YAML, Go, Java, XML/HTML, CSS,
   Markdown, SQL, INI, Dockerfile, Makefile, Diff, Plain Text), with line/block
   comments, strings, numbers, keywords, constants, functions and types.
+  Markdown headings, list bullets, inline code spans and bold spans use bat's
+  theme palette, including spans that cross wrapped pieces.
 - Built-in themes: all 27 bat themes (1337, Catppuccin variants, Coldark,
   DarkNeon, Dracula, GitHub, Monokai Extended variants, Nord, OneHalf,
   Solarized, Sublime Snazzy, TwoDark, ansi, base16, gruvbox, zenburn);
@@ -53,26 +57,31 @@ verifies its SHA-256 checksum, and installs `red-bat` to `~/.local/bin`
   `tools/gen_themes.py`. `--list-themes`, `--list-languages`, `--theme` and
   `BAT_THEME`/`BAT_STYLE`/`COLUMNS` environment handling.
 - Colors/decorations auto/always/never, `-f/--force-colorization`,
-  `-p/--plain` (and `-pp` paging alias), `--paging`, `--pager` parsing,
-  `--map-syntax`, `--ignored-suffix`, `--file-name`.
+  `-p/--plain` (and `-pp` disabling paging), automatic paging through
+  `--pager`/`BAT_PAGER`/`PAGER` or `less -R -F -K --no-init` on a TTY,
+  `BAT_PAGING`, `--paging=auto|always|never`, `--map-syntax`,
+  `--ignored-suffix`, `--file-name`.
 
 ## Differential parity
 
 `tools/parity.sh` compares `red-bat` against `/usr/bin/bat` (0.27.0) on a
-generated fixture. The current suite passes **35/35** structural cases with
-`--color=never`: plain, default/full/custom styles, multiple files, line
-ranges, numbering/nonblank numbering, tabs, non-printables (unicode/caret),
-wrapping/chop modes, header wrapping at narrow widths, binary banners,
-squeeze-blank, quiet-empty and additive style specs. Colour output uses the same 256-colour/ANSI palette as bat for all 27 themes,
-and the default Monokai Extended theme matches bat's per-character colours on
-common Rust, shell and JSON constructs. Exact byte-level segmentation and
-complex scope rules still differ because red-bat uses its own lightweight lexer
-rather than bat's full Sublime grammar database.
+generated fixture. The current suite passes **39/39** cases: 37 structural
+cases with `--color=never` (plain, default/full/custom styles, multiple files,
+line ranges, numbering/nonblank numbering, tabs, non-printables
+(unicode/caret), Unicode wrapping/chop modes, header wrapping at narrow
+widths, binary banners, squeeze-blank, quiet-empty and additive style specs)
+plus 2 per-character colour cases comparing active ANSI styles against bat,
+including Markdown spans across wrapped lines and the Dracula theme. Colour
+output uses the same 256-colour/ANSI palette as bat for all 27 themes, and the
+default Monokai Extended theme matches bat's per-character colours on common
+Rust, shell, JSON and Markdown constructs. Exact byte-level SGR segmentation
+and complex scope rules still differ because red-bat uses its own lightweight
+lexer rather than bat's full Sublime grammar database.
 
 ## Known gaps (next milestones)
 
-- Actual pager spawning (`less`/built-in pager) is not wired yet; output is
-  written directly.
+- The built-in `minus` pager is not implemented (`--pager=builtin` falls back
+  to the configured/default pager).
 - Git diff mode (`-d`) and change markers are accepted but not implemented.
 - Syntax assets are an internal lightweight highlighter, not bat's full
   Sublime syntax database; complex grammars, heredocs, and some multi-line
@@ -85,10 +94,11 @@ rather than bat's full Sublime grammar database.
 
 ## Tests
 
-`tests/bat_tests.blood` covers language detection, themes, highlighting,
-line-range parsing, non-printable/tab/ANSI handling, wrapping, size formatting
-and style specs. 15/15 unit tests pass with Blood 0.0.26, and the 35-case
-differential parity script passes against bat 0.27.0 for non-colour output.
+`tests/bat_tests.blood` covers language detection, themes, highlighting
+(including wrapped Markdown spans), line-range parsing, non-printable/tab/ANSI
+handling, display-width wrapping, terminal-width offsets, size formatting and
+style specs. 16/16 unit tests pass with Blood 0.0.26, and all 39 differential
+parity cases pass against bat 0.27.0.
 
 ## License
 
