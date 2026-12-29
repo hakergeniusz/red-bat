@@ -77,7 +77,7 @@ rather than bat's full Sublime grammar database.
 
 `tests/bat_tests.blood` covers language detection, themes, highlighting,
 line-range parsing, non-printable/tab/ANSI handling, wrapping, size formatting
-and style specs. 7/7 unit tests pass with Blood 0.0.26, and the 35-case
+and style specs. 15/15 unit tests pass with Blood 0.0.26, and the 35-case
 differential parity script passes against bat 0.27.0 for non-colour output.
 
 ## License

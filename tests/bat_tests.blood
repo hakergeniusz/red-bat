@@ -101,3 +101,101 @@ test "unicode text survives tabs, nonprintables and ansi stripping" {
     assert nonprintable("α\tb", 4u64, false) == "α├─┤b"
     assert strip_ansi("\u{1b}[31mαβ\u{1b}[0m") == "αβ"
 }
+
+test "cli parser handles flags, values and unknown options" {
+    let (opts, status, message) = parse_args(["-n", "-A", "--style=numbers,grid", "--theme=Dracula", "-r", "2:4", "-H", "3", "--tabs=2", "file.rs"])
+    assert status == 0u8 && message.is_empty()
+    assert opts.number && opts.show_all
+    assert opts.style_spec == "numbers,grid" && opts.theme == "Dracula"
+    assert opts.ranges.len() == 1u64 && opts.highlight.len() == 1u64
+    assert opts.tabs == 2u64 && opts.files[0u64] == "file.rs"
+    let (o2, st2, _) = parse_args(["--wrap=character", "--terminal-width=40", "--map-syntax=*.x:Python", "src"])
+    assert st2 == 0u8 && o2.wrap == 2u8 && o2.terminal_width == 40i64
+    assert o2.map_syntax.len() == 1u64 && o2.map_syntax[0u64].1 == "Python"
+    let (_, st3, _) = parse_args(["--not-a-real-flag"])
+    assert st3 == 2u8
+}
+
+test "language detection covers config files, markdown and json" {
+    let langs = all_languages()
+    let docker = detect_language(langs, "Dockerfile", "")
+    assert docker is .Some(i_d) && langs[i_d].key == "dockerfile"
+    let md = detect_language(langs, "README.md", "")
+    assert md is .Some(i_m) && langs[i_m].key == "markdown"
+    let json = detect_language(langs, "data.json", "")
+    assert json is .Some(i_j) && langs[i_j].key == "json"
+    let bash = find_language(langs, "BASH")
+    assert bash is .Some(i_b) && langs[i_b].key == "bash"
+    assert find_language(langs, "nonexistent") is .None
+}
+
+test "highlighter handles json keys, shell comments and diff colors" {
+    let langs = all_languages()
+    let themes = all_themes()
+    let theme = find_theme(themes, "Monokai Extended") ?? Theme {}
+    let state = HighlightState {}
+    let json_lang = langs[find_language(langs, "json") ?? 0u64]
+    let (jline, _) = highlight_line("{\"key\": \"value\", \"n\": 12}", json_lang, theme, state)
+    assert jline.contains("38;5;208")
+    assert jline.contains("38;5;186")
+    assert jline.contains("38;5;141")
+    let bash_lang = langs[find_language(langs, "bash") ?? 0u64]
+    let (bline, _) = highlight_line("# comment", bash_lang, theme, state)
+    assert bline.contains("38;5;243")
+    let diff_lang = langs[find_language(langs, "diff") ?? 0u64]
+    let (add, _) = highlight_line("+ added", diff_lang, theme, state)
+    let (del, _) = highlight_line("- removed", diff_lang, theme, state)
+    assert add.contains("38;5;149") && del.contains("38;5;203")
+    let md_lang = langs[find_language(langs, "markdown") ?? 0u64]
+    let (head, _) = highlight_line("# Heading", md_lang, theme, state)
+    assert head.contains("38;5;81")
+    let markup_lang = langs[find_language(langs, "html") ?? 0u64]
+    let (tag, _) = highlight_line("<div>text</div>", markup_lang, theme, state)
+    assert tag.contains("38;5;81")
+}
+
+test "wrapping handles words, indentation and unicode boundaries" {
+    let words = wrap_line("one two three", 7u64, 3u8)
+    assert words.len() == 2u64
+    assert words[0u64] == "one two" && words[1u64] == "three"
+    let code = wrap_line("    println!(\"hi\");", 13u64, 3u8)
+    assert code.len() == 2u64
+    assert code[0u64] == "    println!(" && code[1u64] == "\"hi\");"
+    let uni = wrap_line("αβγδε", 4u64, 2u8)
+    assert uni.len() == 3u64
+    assert uni[0u64] == "αβ" && uni[2u64] == "ε"
+}
+
+test "line splitting, binary detection and size units" {
+    let lines = split_lines("a\r\nb\r\n")
+    assert lines.len() == 2u64 && lines[0u64] == "a" && lines[1u64] == "b"
+    assert split_lines("").len() == 0u64
+    let empty_tail = split_lines("a\n\n")
+    assert empty_tail.len() == 2u64 && empty_tail[1u64].is_empty()
+    assert is_binary(std.bytes.of_str("hi\u{0000}there"))
+    assert !is_binary(std.bytes.of_str("plain text"))
+    assert format_size_human(0u64) == "0 B"
+    assert format_size_human(1000u64) == "1 kB"
+    assert format_size_human(1_500_000u64) == "1.5 MB"
+}
+
+test "ranges handle multiple specs, invalid specs and reversed bounds" {
+    let specs: Vec<RangeSpec> = [RangeSpec { raw: "2:3" }, RangeSpec { raw: "8:" }, RangeSpec { raw: "0" }, RangeSpec { raw: "5:2" }]
+    let spans = resolve_ranges(specs, 10u64)
+    assert spans.len() == 2u64
+    assert spans[0u64].start == 2u64 && spans[0u64].end == 3u64
+    assert spans[1u64].start == 8u64 && spans[1u64].end == 10u64
+    assert in_spans(spans.clone(), 2u64)
+    assert !in_spans(spans, 5u64)
+    let plus = resolve_ranges([RangeSpec { raw: "2:+3" }], 10u64)
+    assert plus[0u64].start == 2u64 && plus[0u64].end == 5u64
+}
+
+test "themes cover all bat names and aliases" {
+    let themes = all_themes()
+    assert themes.len() == 27u64
+    assert find_theme(themes.clone(), "auto") is .Some(t) && t.key == "Monokai Extended"
+    assert find_theme(themes.clone(), "dark") is .Some(t) && t.key == "Monokai Extended"
+    assert find_theme(themes.clone(), "light") is .Some(t) && t.key == "GitHub"
+    assert find_theme(themes, "Dracula") is .Some(t) && t.key == "Dracula"
+}
