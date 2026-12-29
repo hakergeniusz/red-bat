@@ -1,0 +1,931 @@
+/// bat_blood - a native Blood rewrite of bat, starting with the core pretty-printer.
+namespace bat_blood
+
+const VERSION: str = "0.1.0"
+
+pub struct RangeSpec {
+    pub raw: str = ""
+}
+
+pub struct Options {
+    pub show_all: bool = false,
+    pub notation_caret: bool = false,
+    pub binary_as_text: bool = false,
+    pub plain_count: u64 = 0u64,
+    pub language: str = "",
+    pub fallback_syntax: str = "",
+    pub file_name: str = "",
+    pub diff: bool = false,
+    pub diff_context: u64 = 3u64,
+    pub tabs: u64 = 4u64,
+    pub tabs_set: bool = false,
+    pub wrap: u8 = 0u8,
+    pub wrap_set: bool = false,
+    pub chop: bool = false,
+    pub terminal_width: i64 = 0i64,
+    pub number: bool = false,
+    pub number_nonblank: bool = false,
+    pub color: u8 = 0u8,
+    pub italic: bool = false,
+    pub decorations: u8 = 0u8,
+    pub paging: u8 = 0u8,
+    pub pager: str = "",
+    pub map_syntax: Vec<(str, str)> = [],
+    pub ignored_suffix: str = "",
+    pub theme: str = "",
+    pub theme_light: str = "",
+    pub theme_dark: str = "",
+    pub list_themes: bool = false,
+    pub list_languages: bool = false,
+    pub list_help: bool = false,
+    pub version: bool = false,
+    pub style_spec: str = "",
+    pub style_set: bool = false,
+    pub squeeze_blank: bool = false,
+    pub squeeze_limit: u64 = 0u64,
+    pub strip_ansi: u8 = 0u8,
+    pub sanitize: u8 = 0u8,
+    pub ranges: Vec<RangeSpec> = [],
+    pub highlight: Vec<RangeSpec> = [],
+    pub margin: i64 = 0i64,
+    pub force_colorization: bool = false,
+    pub unbuffered: bool = false,
+    pub quiet_empty: bool = false,
+    pub files: Vec<str> = [],
+}
+
+pub struct Style {
+    pub numbers: bool = false,
+    pub header: bool = false,
+    pub header_size: bool = false,
+    pub grid: bool = false,
+    pub rule: bool = false,
+    pub changes: bool = false,
+    pub snip: bool = false,
+}
+
+pub struct Span {
+    pub start: u64 = 0u64,
+    pub end: u64 = 0u64,
+}
+
+priv fn out(s: str) needs { std.sys.Stdio } {
+    let b = std.bytes.of_str(s)
+    let _ = try { std.sys.Stdio.write_out(b.view_of())? } catch { std.sys.IoError { .. } => () }
+}
+
+priv fn err(s: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln(s)
+}
+
+fn value_after(arg: str, prefix: str) -> Option<str> {
+    if arg == prefix { return .None }
+    if arg.starts_with(prefix) {
+        let n = prefix.len()
+        if arg.len() > n && arg.byte(n) == 61u8 {
+            return .Some(arg[n + 1u64..arg.len()].clone())
+        }
+    }
+    .None
+}
+
+fn parse_when(s: str) -> u8 {
+    let v = lower_owned(s)
+    if v == "always" { 1u8 }
+    else if v == "never" { 2u8 }
+    else { 0u8 }
+}
+
+fn parse_wrap(s: str) -> u8 {
+    let v = lower_owned(s)
+    if v == "never" { 1u8 }
+    else if v == "character" { 2u8 }
+    else if v == "word" { 3u8 }
+    else { 0u8 }
+}
+
+fn parse_width(s: str) -> i64 {
+    if s.starts_with("+") {
+        let n = std.num.parse_i64(s[1u64..s.len()].clone()) ?? 0i64
+        return 80i64 + n
+    }
+    if s.starts_with("-") {
+        let n = std.num.parse_i64(s[1u64..s.len()].clone()) ?? 0i64
+        return 80i64 - n
+    }
+    std.num.parse_i64(s) ?? 0i64
+}
+
+fn parse_args(args: Vec<str>) -> (Options, u8, str) {
+    let opts = Options {}
+    let i: u64 = 0u64
+    while i < args.len() {
+        let a = args[i].clone()
+        if a == "-h" || a == "--help" {
+            opts.list_help = true
+            return (opts, 0u8, "")
+        }
+        if a == "-V" || a == "--version" {
+            opts.version = true
+            return (opts, 0u8, "")
+        }
+        if a == "--list-themes" { opts.list_themes = true }
+        else if a == "-L" || a == "--list-languages" { opts.list_languages = true }
+        else if a == "-A" || a == "--show-all" { opts.show_all = true }
+        else if a == "-p" || a == "--plain" { opts.plain_count += 1u64 }
+        else if a == "-n" || a == "--number" { opts.number = true }
+        else if a == "-b" || a == "--number-nonblank" { opts.number_nonblank = true }
+        else if a == "-d" || a == "--diff" { opts.diff = true }
+        else if a == "-S" || a == "--chop-long-lines" { opts.chop = true; opts.wrap = 1u8; opts.wrap_set = true }
+        else if a == "-f" || a == "--force-colorization" { opts.force_colorization = true; opts.color = 1u8; opts.decorations = 1u8 }
+        else if a == "-u" || a == "--unbuffered" { opts.unbuffered = true }
+        else if a == "-s" || a == "--squeeze-blank" { opts.squeeze_blank = true }
+        else if a == "-E" || a == "--quiet-empty" { opts.quiet_empty = true }
+        else if a == "-P" { opts.paging = 2u8 }
+        else if a == "--italic-text" || a == "--set-terminal-title" || a == "--acknowledgements" || a == "--diagnostic" {
+            if a == "--italic-text" { opts.italic = true }
+        }
+        else if a == "--no-config" || a == "--no-custom-assets" || a == "--lessopen" {
+            // compatibility option
+        }
+        else if a == "--style" || a == "--theme" || a == "--theme-light" || a == "--theme-dark" || a == "--language" || a == "-l" || a == "--fallback-syntax" || a == "--fallback-language" || a == "--file-name" || a == "--tabs" || a == "--wrap" || a == "--terminal-width" || a == "--color" || a == "--decorations" || a == "--paging" || a == "--pager" || a == "--map-syntax" || a == "-m" || a == "--ignored-suffix" || a == "--line-range" || a == "-r" || a == "--highlight-line" || a == "-H" || a == "--squeeze-limit" || a == "--strip-ansi" || a == "--sanitize" || a == "--margin" || a == "--binary" || a == "--nonprintable-notation" || a == "--diff-context" {
+            if a == "--italic-text" { continue }
+            if i + 1u64 >= args.len() { return (opts, 2u8, "missing value for ${a}") }
+            i += 1u64
+            let v = args[i].clone()
+            if a == "--style" { opts.style_spec = v; opts.style_set = true }
+            else if a == "--theme" { opts.theme = v }
+            else if a == "--theme-light" { opts.theme_light = v }
+            else if a == "--theme-dark" { opts.theme_dark = v }
+            else if a == "--language" || a == "-l" { opts.language = v }
+            else if a == "--fallback-syntax" || a == "--fallback-language" { opts.fallback_syntax = v }
+            else if a == "--file-name" { opts.file_name = v }
+            else if a == "--tabs" { opts.tabs = std.num.parse_u64(v) ?? 4u64; opts.tabs_set = true }
+            else if a == "--wrap" { opts.wrap = parse_wrap(v); opts.wrap_set = true }
+            else if a == "--terminal-width" { opts.terminal_width = parse_width(v) }
+            else if a == "--color" { opts.color = parse_when(v) }
+            else if a == "--decorations" { opts.decorations = parse_when(v) }
+            else if a == "--paging" { opts.paging = parse_when(v) }
+            else if a == "--pager" { opts.pager = v }
+            else if a == "--map-syntax" || a == "-m" {
+                let colon = find_char(v.clone(), 58u8)
+                if colon < v.len() {
+                    opts.map_syntax.push((v[0u64..colon].clone(), v[colon + 1u64..v.len()].clone()))
+                }
+            } else if a == "--ignored-suffix" { opts.ignored_suffix = v }
+            else if a == "--line-range" || a == "-r" { opts.ranges.push(RangeSpec { raw: v }) }
+            else if a == "--highlight-line" || a == "-H" { opts.highlight.push(RangeSpec { raw: v }) }
+            else if a == "--squeeze-limit" { opts.squeeze_limit = std.num.parse_u64(v) ?? 0u64 }
+            else if a == "--strip-ansi" { opts.strip_ansi = parse_when(v) }
+            else if a == "--sanitize" { opts.sanitize = parse_when(v) }
+            else if a == "--margin" { opts.margin = std.num.parse_i64(v) ?? 0i64 }
+            else if a == "--binary" { opts.binary_as_text = lower_owned(v) == "as-text" }
+            else if a == "--nonprintable-notation" { opts.notation_caret = lower_owned(v) == "caret" }
+            else if a == "--diff-context" { opts.diff_context = std.num.parse_u64(v) ?? 3u64 }
+        }
+        else if a.starts_with("--style=") { opts.style_spec = value_after(a, "--style") ?? ""; opts.style_set = true }
+        else if a.starts_with("--theme=") { opts.theme = value_after(a, "--theme") ?? "" }
+        else if a.starts_with("--theme-light=") { opts.theme_light = value_after(a, "--theme-light") ?? "" }
+        else if a.starts_with("--theme-dark=") { opts.theme_dark = value_after(a, "--theme-dark") ?? "" }
+        else if a.starts_with("--language=") { opts.language = value_after(a, "--language") ?? "" }
+        else if a.starts_with("--fallback-syntax=") { opts.fallback_syntax = value_after(a, "--fallback-syntax") ?? "" }
+        else if a.starts_with("--file-name=") { opts.file_name = value_after(a, "--file-name") ?? "" }
+        else if a.starts_with("--tabs=") { opts.tabs = std.num.parse_u64(value_after(a, "--tabs") ?? "4") ?? 4u64; opts.tabs_set = true }
+        else if a.starts_with("--wrap=") { opts.wrap = parse_wrap(value_after(a, "--wrap") ?? "auto"); opts.wrap_set = true }
+        else if a.starts_with("--terminal-width=") { opts.terminal_width = parse_width(value_after(a, "--terminal-width") ?? "0") }
+        else if a.starts_with("--color=") { opts.color = parse_when(value_after(a, "--color") ?? "auto") }
+        else if a.starts_with("--decorations=") { opts.decorations = parse_when(value_after(a, "--decorations") ?? "auto") }
+        else if a.starts_with("--paging=") { opts.paging = parse_when(value_after(a, "--paging") ?? "auto") }
+        else if a.starts_with("--pager=") { opts.pager = value_after(a, "--pager") ?? "" }
+        else if a.starts_with("--map-syntax=") {
+            let v = value_after(a, "--map-syntax") ?? ""
+            let colon = find_char(v.clone(), 58u8)
+            if colon < v.len() { opts.map_syntax.push((v[0u64..colon].clone(), v[colon + 1u64..v.len()].clone())) }
+        }
+        else if a.starts_with("--ignored-suffix=") { opts.ignored_suffix = value_after(a, "--ignored-suffix") ?? "" }
+        else if a.starts_with("--line-range=") { opts.ranges.push(RangeSpec { raw: value_after(a, "--line-range") ?? "" }) }
+        else if a.starts_with("--highlight-line=") { opts.highlight.push(RangeSpec { raw: value_after(a, "--highlight-line") ?? "" }) }
+        else if a.starts_with("--squeeze-limit=") { opts.squeeze_limit = std.num.parse_u64(value_after(a, "--squeeze-limit") ?? "0") ?? 0u64 }
+        else if a.starts_with("--strip-ansi=") { opts.strip_ansi = parse_when(value_after(a, "--strip-ansi") ?? "auto") }
+        else if a.starts_with("--sanitize=") { opts.sanitize = parse_when(value_after(a, "--sanitize") ?? "auto") }
+        else if a.starts_with("--margin=") { opts.margin = std.num.parse_i64(value_after(a, "--margin") ?? "0") ?? 0i64 }
+        else if a.starts_with("--binary=") { opts.binary_as_text = lower_owned(value_after(a, "--binary") ?? "no-printing") == "as-text" }
+        else if a.starts_with("--nonprintable-notation=") { opts.notation_caret = lower_owned(value_after(a, "--nonprintable-notation") ?? "unicode") == "caret" }
+        else if a.starts_with("--diff-context=") { opts.diff_context = std.num.parse_u64(value_after(a, "--diff-context") ?? "3") ?? 3u64 }
+        else if a == "--completion" || a == "--cache-dir" || a == "--config-file" || a == "--config-dir" {
+            if i + 1u64 >= args.len() { return (opts, 2u8, "missing value for ${a}") }
+            i += 1u64
+        }
+        else if a == "--" {
+            i += 1u64
+            while i < args.len() { opts.files.push(args[i].clone()); i += 1u64 }
+            return (opts, 0u8, "")
+        }
+        else if a.starts_with("--") {
+            return (opts, 2u8, "unexpected argument '${a}' found")
+        }
+        else if a.starts_with("-") && a != "-" {
+            let bytes: [u8] = a
+            let j: u64 = 1u64
+            while j < bytes.len() {
+                let c = bytes[j]
+                if c == 112u8 { opts.plain_count += 1u64 }
+                else if c == 110u8 { opts.number = true }
+                else if c == 98u8 { opts.number_nonblank = true }
+                else if c == 65u8 { opts.show_all = true }
+                else if c == 100u8 { opts.diff = true }
+                else if c == 83u8 { opts.chop = true; opts.wrap = 1u8; opts.wrap_set = true }
+                else if c == 102u8 { opts.force_colorization = true; opts.color = 1u8; opts.decorations = 1u8 }
+                else if c == 117u8 { opts.unbuffered = true }
+                else if c == 115u8 { opts.squeeze_blank = true }
+                else if c == 69u8 { opts.quiet_empty = true }
+                else if c == 80u8 { opts.paging = 2u8 }
+                else if c == 76u8 { opts.list_languages = true }
+                else if c == 108u8 || c == 114u8 || c == 72u8 || c == 109u8 || c == 104u8 || c == 86u8 {
+                    if c == 104u8 { opts.list_help = true; return (opts, 0u8, "") }
+                    if c == 86u8 { opts.version = true; return (opts, 0u8, "") }
+                    let val = ""
+                    if j + 1u64 < bytes.len() {
+                        val = a[j + 1u64..bytes.len()].clone()
+                    } else {
+                        if i + 1u64 >= args.len() { return (opts, 2u8, "missing value for -${c}") }
+                        i += 1u64
+                        val = args[i].clone()
+                    }
+                    if c == 108u8 { opts.language = val }
+                    else if c == 114u8 { opts.ranges.push(RangeSpec { raw: val }) }
+                    else if c == 72u8 { opts.highlight.push(RangeSpec { raw: val }) }
+                    else if c == 109u8 {
+                        let colon = find_char(val.clone(), 58u8)
+                        if colon < val.len() { opts.map_syntax.push((val[0u64..colon].clone(), val[colon + 1u64..val.len()].clone())) }
+                    }
+                    j = bytes.len()
+                    continue
+                }
+                else {
+                    return (opts, 2u8, "unexpected argument '-${c}' found")
+                }
+                j += 1u64
+            }
+        }
+        else {
+            opts.files.push(a)
+        }
+        i += 1u64
+    }
+    (opts, 0u8, "")
+}
+
+fn find_char(s: str, ch: u8) -> u64 {
+    let b: [u8] = s
+    let i: u64 = 0u64
+    while i < b.len() {
+        if b[i] == ch { return i }
+        i += 1u64
+    }
+    b.len()
+}
+
+priv fn print_help() needs { std.sys.Stdio } {
+    out("bat_blood - a cat clone with syntax highlighting (Blood rewrite)\n\n")
+    out("Usage: bat_blood [OPTIONS] [FILE]...\n\n")
+    out("  -A, --show-all              show non-printable characters\n")
+    out("  -p, --plain                 plain style; -pp also disables paging\n")
+    out("  -l, --language <lang>       set syntax language\n")
+    out("  -H, --highlight-line <N:M>  highlight line ranges\n")
+    out("  -r, --line-range <N:M>      print only line ranges\n")
+    out("  -n, --number                show line numbers only\n")
+    out("  -b, --number-nonblank       number non-blank lines only\n")
+    out("  -d, --diff                  Git diff mode (planned)\n")
+    out("  -S, --chop-long-lines       alias for --wrap=never\n")
+    out("      --tabs <T>              tab width (0 passes tabs through)\n")
+    out("      --wrap <mode>           auto|never|character|word\n")
+    out("      --terminal-width <W>    terminal width\n")
+    out("      --color <when>          auto|never|always\n")
+    out("      --decorations <when>    auto|never|always\n")
+    out("      --paging <when>         auto|never|always\n")
+    out("      --style <components>    default|full|plain|numbers,grid,header-filename,...\n")
+    out("      --theme <name>          default theme (Monokai Extended)\n")
+    out("  -L, --list-languages        list supported languages\n")
+    out("      --list-themes           list supported themes\n")
+    out("  -V, --version               print version\n")
+    out("  -h, --help                  print help\n")
+}
+
+fn parse_style_spec(spec: str, base: Style) -> Style {
+    let st = base
+    let v = lower_owned(spec)
+    if v == "plain" || v == "none" { return Style {} }
+    if v == "full" {
+        return Style { numbers: true, header: true, header_size: true, grid: true, rule: true, changes: true, snip: true }
+    }
+    if v == "default" || v == "auto" {
+        return Style { numbers: true, header: true, grid: true, changes: true, snip: true }
+    }
+    let reset = true
+    for raw in spec.split(",") {
+        let c = raw.trim()
+        if c.is_empty() { continue }
+        if !c.starts_with("+") && !c.starts_with("-") { reset = false; break }
+    }
+    if reset { st = base } else { st = Style {} }
+    for raw in spec.split(",") {
+        let c = lower_owned(raw.trim().clone())
+        let add = true
+        let name = c
+        if name.starts_with("+") { name = name[1u64..name.len()].clone() }
+        else if name.starts_with("-") { add = false; name = name[1u64..name.len()].clone() }
+        if name == "numbers" { st.numbers = add }
+        else if name == "header" || name == "header-filename" { st.header = add }
+        else if name == "header-filesize" { st.header_size = add }
+        else if name == "grid" { st.grid = add }
+        else if name == "rule" { st.rule = add }
+        else if name == "changes" { st.changes = add }
+        else if name == "snip" { st.snip = add }
+    }
+    st
+}
+
+fn effective_style(opts: Options, deco: bool) -> Style needs { std.sys.Env } {
+    if !deco { return Style {} }
+    let base = Style { numbers: true, header: true, grid: true, changes: true, snip: true }
+    if opts.plain_count > 0u64 { return Style {} }
+    if opts.number_nonblank {
+        return Style { numbers: true }
+    }
+    if opts.number { return Style { numbers: true } }
+    if opts.style_set { return parse_style_spec(opts.style_spec, base) }
+    let env_style = std.sys.Env.var_non_empty("BAT_STYLE")
+    if env_style is .Some(v) { return parse_style_spec(v, base) }
+    base
+}
+
+fn terminal_width(opts: Options) -> u64 needs { std.sys.Env } {
+    if opts.terminal_width > 0i64 { return opts.terminal_width.to_u64() }
+    let envw = std.sys.Env.var_non_empty("COLUMNS")
+    if envw is .Some(v) {
+        let n = std.num.parse_u64(v) ?? 0u64
+        if n > 0u64 { return n }
+    }
+    80u64
+}
+
+pub fn resolve_ranges(specs: Vec<RangeSpec>, total: u64) -> Vec<Span> {
+    let spans: Vec<Span> = []
+    for spec in specs {
+        let raw = spec.raw.trim().clone()
+        if raw.is_empty() { continue }
+        let parts = raw.split(":")
+        let p0 = parts[0u64].trim().clone()
+        let p1 = if parts.len() >= 2u64 { parts[1u64].trim().clone() } else { "".clone() }
+        let p2 = if parts.len() >= 3u64 { parts[2u64].trim().clone() } else { "".clone() }
+        let context = if p2.is_empty() { 0u64 } else { std.num.parse_u64(p2) ?? 0u64 }
+        let start: u64 = 1u64
+        let end: u64 = total
+        if parts.len() == 1u64 {
+            let n = std.num.parse_u64(p0.clone()) ?? 1u64
+            start = n
+            end = n
+        } else {
+            if p0.is_empty() {
+                start = 1u64
+            } else if p0.starts_with("-") {
+                let n = std.num.parse_u64(p0[1u64..p0.len()].clone()) ?? 0u64
+                start = if total > n { total - n + 1u64 } else { 1u64 }
+            } else {
+                start = std.num.parse_u64(p0.clone()) ?? 1u64
+            }
+            if p1.is_empty() {
+                end = if p0.is_empty() || p0.starts_with("-") || parts.len() >= 3u64 { if parts.len() >= 3u64 && p1.is_empty() { start } else { total } } else { total }
+                if parts.len() >= 3u64 && p1.is_empty() && context > 0u64 { end = start }
+            } else if p1.starts_with("+") {
+                let n = std.num.parse_u64(p1[1u64..p1.len()].clone()) ?? 0u64
+                end = start + n
+            } else {
+                end = std.num.parse_u64(p1.clone()) ?? total
+            }
+        }
+        if start < 1u64 { start = 1u64 }
+        if end > total { end = total }
+        if start > total || end < 1u64 || start > end { continue }
+        if context > 0u64 {
+            start = if start > context { start - context } else { 1u64 }
+            end = if end + context < total { end + context } else { total }
+        }
+        spans.push(Span { start, end })
+    }
+    spans
+}
+
+pub fn in_spans(spans: Vec<Span>, line_no: u64) -> bool {
+    for s in spans {
+        if line_no >= s.start && line_no <= s.end { return true }
+    }
+    false
+}
+
+pub fn format_size_human(size: u64) -> str {
+    if size < 1000u64 { return "${size} B" }
+    let base: u64 = 1000u64
+    let unit: u64 = 0u64
+    let factor: u64 = 1u64
+    while unit < 4u64 && size / factor >= base {
+        factor = factor * base
+        unit += 1u64
+    }
+    let tenths = (size * 10u64 + factor / 2u64) / factor
+    let whole = tenths / 10u64
+    let frac = tenths % 10u64
+    let suffix = if unit == 1u64 { "kB" } else if unit == 2u64 { "MB" } else if unit == 3u64 { "GB" } else { "TB" }
+    if frac == 0u64 { "${whole} ${suffix}" } else { "${whole}.${frac} ${suffix}" }
+}
+
+pub fn strip_ansi(s: str) -> str {
+    let b: [u8] = s
+    let len = b.len()
+    let out_s = ""
+    let i: u64 = 0u64
+    while i < len {
+        if b[i] == 27u8 {
+            i += 1u64
+            if i < len && b[i] == 91u8 {
+                i += 1u64
+                while i < len && !(b[i] >= 64u8 && b[i] <= 126u8) { i += 1u64 }
+                if i < len { i += 1u64 }
+            }
+            continue
+        }
+        out_s = "${out_s}${s[i..i + 1u64]}"
+        i += 1u64
+    }
+    out_s
+}
+
+pub fn expand_tabs(s: str, tabs: u64) -> str {
+    if tabs == 0u64 { return s.clone() }
+    let b: [u8] = s
+    let out_s = ""
+    let col: u64 = 0u64
+    let i: u64 = 0u64
+    while i < b.len() {
+        if b[i] == 9u8 {
+            let spaces = tabs - (col % tabs)
+            let k: u64 = 0u64
+            while k < spaces { out_s.push(" "); k += 1u64 }
+            col += spaces
+        } else {
+            out_s = "${out_s}${s[i..i + 1u64]}"
+            col += 1u64
+        }
+        i += 1u64
+    }
+    out_s
+}
+
+pub fn nonprintable(s: str, tabs: u64, caret: bool) -> str {
+    let b: [u8] = s
+    let out_s = ""
+    let col: u64 = 0u64
+    let i: u64 = 0u64
+    while i < b.len() {
+        let c = b[i]
+        if c == 9u8 {
+            let width = if tabs == 0u64 { 1u64 } else { tabs - (col % tabs) }
+            out_s = "${out_s}→"
+            let k: u64 = 1u64
+            while k < width { out_s.push(" "); k += 1u64 }
+            col += width
+        } else if c == 32u8 {
+            out_s.push("·")
+            col += 1u64
+        } else if c < 32u8 || c == 127u8 {
+            if caret {
+                if c == 127u8 {
+                    out_s = "${out_s}^?"
+                } else {
+                    let caret_chars = "@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_"
+                    let cc = c.to_u64()
+                    out_s = "${out_s}^${caret_chars[cc..cc + 1u64]}"
+                }
+            } else {
+                let pics = ["␀", "␁", "␂", "␃", "␄", "␅", "␆", "␇", "␈", "␉", "␊", "␋", "␌", "␍", "␎", "␏", "␐", "␑", "␒", "␓", "␔", "␕", "␖", "␗", "␘", "␙", "␚", "␛", "␜", "␝", "␞", "␟", "␡"]
+                let pi = if c == 127u8 { 32u64 } else { c.to_u64() }
+                out_s = "${out_s}${pics[pi]}"
+            }
+            col += 1u64
+        } else {
+            out_s = "${out_s}${s[i..i + 1u64]}"
+            col += 1u64
+        }
+        i += 1u64
+    }
+    out_s
+}
+
+pub fn wrap_line(s: str, width: u64, mode: u8) -> Vec<str> {
+    let out_lines: Vec<str> = []
+    if width == 0u64 || s.len() <= width && mode != 2u8 {
+        out_lines.push(s.clone())
+        return out_lines
+    }
+    if mode == 1u8 {
+        // never: truncate to the width
+        let b: [u8] = s
+        let cut = if width < b.len() { width } else { b.len() }
+        while cut > 0u64 && cut < b.len() && (b[cut] & 0xc0u8) == 0x80u8 { cut -= 1u64 }
+        out_lines.push(s[0u64..cut].clone())
+        return out_lines
+    }
+    if mode == 3u8 {
+        // word wrapping
+        let words = s.split_whitespace()
+        let cur = ""
+        for w in words {
+            if cur.is_empty() {
+                if w.len() <= width { cur = w.clone() }
+                else {
+                    let b: [u8] = w
+                    let pos: u64 = 0u64
+                    while pos < b.len() {
+                        let end = if pos + width < b.len() { pos + width } else { b.len() }
+                        out_lines.push(w[pos..end].clone())
+                        pos = end
+                    }
+                }
+            } else if cur.len() + 1u64 + w.len() <= width {
+                cur = "${cur} ${w}"
+            } else {
+                out_lines.push(cur)
+                cur = w.clone()
+            }
+        }
+        if !cur.is_empty() || out_lines.is_empty() { out_lines.push(cur) }
+        return out_lines
+    }
+    // character wrapping
+    let b: [u8] = s
+    let pos: u64 = 0u64
+    while pos < b.len() {
+        let end = if pos + width < b.len() { pos + width } else { b.len() }
+        while end > pos && end < b.len() && (b[end] & 0xc0u8) == 0x80u8 { end -= 1u64 }
+        out_lines.push(s[pos..end].clone())
+        pos = end
+    }
+    if out_lines.is_empty() { out_lines.push("".clone()) }
+    out_lines
+}
+
+fn find_theme_for(opts: Options, themes: Vec<Theme>) -> Option<Theme> needs { std.sys.Env } {
+    if !opts.theme.is_empty() {
+        return find_theme(themes, opts.theme)
+    }
+    let env_theme = std.sys.Env.var_non_empty("BAT_THEME")
+    if env_theme is .Some(v) { return find_theme(themes, v) }
+    .Some(themes[0u64].clone())
+}
+
+fn language_spec_for(opts: Options, langs: Vec<LangDef>, display_name: str, first_line: str) -> LangDef {
+    if !opts.language.is_empty() {
+        let found = find_language(langs, opts.language)
+        if found is .Some(i) { return langs[i].clone() }
+    }
+    // --map-syntax matches full path or basename globs.
+    for pair in opts.map_syntax {
+        let glob = pair.0
+        let target = pair.1
+        if match_glob_simple(glob, display_name) {
+            let found = find_language(langs, target)
+            if found is .Some(i) { return langs[i].clone() }
+        }
+    }
+    let path = display_name.clone()
+    if !opts.ignored_suffix.is_empty() && path.ends_with(opts.ignored_suffix) {
+        path = path[0u64..path.len() - opts.ignored_suffix.len()].clone()
+    }
+    let detected = detect_language(langs, path.clone(), first_line)
+    if detected is .Some(i) { return langs[i].clone() }
+    if !opts.fallback_syntax.is_empty() {
+        let found = find_language(langs, opts.fallback_syntax)
+        if found is .Some(i) { return langs[i].clone() }
+    }
+    // Last resort: plain text.
+    let plain = find_language(langs, "plain")
+    if plain is .Some(i) { return langs[i].clone() }
+    LangDef { key: "plain", name: "Plain Text", plain: true }
+}
+
+fn match_glob_simple(pat: str, text: str) -> bool {
+    let pb: [u8] = pat
+    let tb: [u8] = text
+    let pi: u64 = 0u64
+    let ti: u64 = 0u64
+    let star_pi: i64 = -1i64
+    let star_ti: u64 = 0u64
+    while ti < tb.len() {
+        if pi < pb.len() && (pb[pi] == 63u8 || pb[pi] == tb[ti]) {
+            pi += 1u64
+            ti += 1u64
+        } else if pi < pb.len() && pb[pi] == 42u8 {
+            star_pi = pi.to_i64()
+            star_ti = ti
+            pi += 1u64
+        } else if star_pi >= 0i64 {
+            pi = star_pi.to_u64() + 1u64
+            star_ti += 1u64
+            ti = star_ti
+        } else {
+            return false
+        }
+    }
+    while pi < pb.len() && pb[pi] == 42u8 { pi += 1u64 }
+    pi == pb.len()
+}
+
+fn is_binary(data: [u8]) -> bool {
+    let limit = if data.len() < 8000u64 { data.len() } else { 8000u64 }
+    let i: u64 = 0u64
+    while i < limit {
+        if data[i] == 0u8 { return true }
+        i += 1u64
+    }
+    false
+}
+
+fn split_lines(text: str) -> Vec<str> {
+    let lines: Vec<str> = []
+    let b: [u8] = text
+    let n = b.len()
+    let start: u64 = 0u64
+    let i: u64 = 0u64
+    while i < n {
+        if b[i] == 10u8 {
+            let end = i
+            if end > start && b[end - 1u64] == 13u8 { end -= 1u64 }
+            lines.push(text[start..end].clone())
+            start = i + 1u64
+        }
+        i += 1u64
+    }
+    if start < n {
+        let end = n
+        if end > start && b[end - 1u64] == 13u8 { end -= 1u64 }
+        lines.push(text[start..end].clone())
+    }
+    lines
+}
+
+fn render_border(left: str, mid: str, right: str, gutter: u64, width: u64, grid: bool, color: bool, theme: Theme) -> str {
+    let w = if width > gutter + 1u64 { width } else { gutter + 1u64 }
+    let s = repeat("─", gutter)
+    s = "${s}${mid}"
+    let tail = w - gutter - 1u64
+    s = "${s}${repeat("─", tail)}"
+    if color { "${paint(s, theme.grid)}" } else { s }
+}
+
+fn repeat(s: str, n: u64) -> str {
+    let out_s: str = ""
+    let i: u64 = 0u64
+    while i < n { out_s.push(s); i += 1u64 }
+    out_s
+}
+
+fn pad_left(s: str, width: u64) -> str {
+    let out_s: str = ""
+    let i = s.len()
+    while i < width { out_s.push(" "); i += 1u64 }
+    out_s = "${out_s}${s}"
+    out_s
+}
+
+fn digits(n: u64) -> u64 {
+    if n < 10u64 { return 1u64 }
+    let x = n
+    let d: u64 = 0u64
+    while x > 0u64 { x = x / 10u64; d += 1u64 }
+    d
+}
+
+fn render_file(data: Vec<u8>, display_name: str, opts: Options, langs: Vec<LangDef>, themes: Vec<Theme>, color: bool, deco: bool) -> str needs { std.sys.Stdio, std.sys.Env } {
+    let theme = match find_theme_for(opts, themes.clone()) {
+        .Some(t) => t,
+        .None => themes[0u64].clone(),
+    }
+    if data.len() == 0u64 && opts.quiet_empty { return "" }
+    if is_binary(data) && !opts.show_all && !opts.binary_as_text {
+        err("bat_blood: '${display_name}': binary file (use -A or --binary=as-text to display)");
+        return ""
+    }
+    let text = std.text.from_utf8_lossy(data.clone())
+    let first_line = if text.split("\n").len() > 0u64 { text.split("\n")[0u64].clone() } else { "" }
+    let lang = language_spec_for(opts, langs.clone(), if display_name.is_empty() { opts.file_name.clone() } else { display_name.clone() }, first_line)
+    let lines = split_lines(text)
+    let strip = opts.strip_ansi == 1u8 || (opts.strip_ansi == 0u8 && !lang.plain)
+    // --strip-ansi defaults to never for compatibility; only explicit always strips.
+    let do_strip = opts.strip_ansi == 1u8
+    let _ = strip
+    if do_strip {
+        let cleaned: Vec<str> = []
+        for l in lines { cleaned.push(strip_ansi(l)) }
+        lines = cleaned
+    }
+    // Squeeze consecutive blanks.
+    let do_squeeze = opts.squeeze_blank || opts.squeeze_limit > 0u64
+    let squeeze_max = if opts.squeeze_limit > 0u64 { opts.squeeze_limit } else if opts.squeeze_blank { 1u64 } else { 0u64 }
+    if do_squeeze {
+        let squeezed: Vec<str> = []
+        let blank_run: u64 = 0u64
+        for l in lines {
+            if l.trim().is_empty() {
+                blank_run += 1u64
+                if blank_run <= squeeze_max { squeezed.push(l.clone()) }
+            } else {
+                blank_run = 0u64
+                squeezed.push(l.clone())
+            }
+        }
+        lines = squeezed
+    }
+    let total: u64 = lines.len()
+    let spans = resolve_ranges(opts.ranges.clone(), total)
+    let hl_spans = resolve_ranges(opts.highlight.clone(), total)
+    let style = effective_style(opts, deco)
+    let width = terminal_width(opts)
+    let max_line = total
+    let nw = if digits(max_line) < 4u64 { 4u64 } else { digits(max_line) }
+    let gutter = if style.grid { nw + 1u64 } else if style.numbers { nw } else { 0u64 }
+    let out_s = ""
+    if style.grid && style.header {
+        out_s = "${out_s}${render_border("", "┬", "", gutter, width, true, color, theme)}\n"
+        let label = if display_name.is_empty() { opts.file_name.clone() } else { display_name.clone() }
+        if !label.is_empty() {
+            let lead = repeat(" ", gutter)
+            let plain_line = "${lead}│ File: ${label}"
+            let line = if color { "${lead}│ ${paint("File: ${label}", theme.header)}" } else { plain_line }
+            out_s = "${out_s}${line}\n"
+        }
+        if style.header_size {
+            let lead = repeat(" ", gutter)
+            let plain_line = "${lead}│ Size: ${format_size_human(data.len())}"
+            let sline = if color { "${lead}│ ${paint("Size: ${format_size_human(data.len())}", theme.header)}" } else { plain_line }
+            out_s = "${out_s}${sline}\n"
+        }
+        out_s = "${out_s}${render_border("", "┼", "", gutter, width, true, color, theme)}\n"
+    } else if style.header && !display_name.is_empty() {
+        out_s = "${out_s}File: ${display_name}\n"
+    }
+    let state = HighlightState {}
+    let shown: u64 = 0u64
+    let line_no = 0u64
+    let i: u64 = 0u64
+    while i < total {
+        let ln = i + 1u64
+        let raw = lines[i].clone()
+        let in_range = if spans.is_empty() { true } else { in_spans(spans.clone(), ln) }
+        if !in_range { i += 1u64; continue }
+        // Add a range snip marker before a gap when multiple spans are requested.
+        let is_blank = raw.trim().is_empty()
+        let content = raw.clone()
+        if opts.show_all {
+            content = nonprintable(content, opts.tabs, opts.notation_caret)
+            content = "${content}␊"
+        } else {
+            content = expand_tabs(content, opts.tabs)
+        }
+        let pieces = wrap_line(content, if width > gutter + 2u64 { width - gutter - 2u64 } else { 1u64 }, opts.wrap)
+        // Auto wrapping only applies when output is a terminal; piped output stays cat-friendly.
+        let wrap_mode = opts.wrap
+        if !opts.wrap_set && !opts.chop { wrap_mode = 0u8 }
+        if wrap_mode == 0u8 { pieces = [content.clone()].clone() }
+        let pi: u64 = 0u64
+        while pi < pieces.len() {
+            let piece = pieces[pi].clone()
+            let colored = piece.clone()
+            if color {
+                // Multi-line block state only advances on the original line; wrapped pieces share the first pass's state.
+                let (h, ns) = highlight_line(piece, lang, theme, state)
+                colored = h
+                if pi + 1u64 == pieces.len() { state = ns }
+            }
+            let hl = in_spans(hl_spans.clone(), ln)
+            let prefix = ""
+            let number_text = ""
+            if style.numbers {
+                if opts.number_nonblank && is_blank {
+                    number_text = repeat(" ", nw)
+                } else {
+                    number_text = pad_left("${ln}", nw)
+                }
+            }
+            if style.grid {
+                if style.numbers {
+                    let numc = if color { paint(number_text, theme.line_no) } else { number_text }
+                    prefix = "${numc} │ "
+                } else {
+                    prefix = "${pad_left("", nw)} │ "
+                }
+            } else if style.numbers {
+                let numc = if color { paint(number_text, theme.line_no) } else { number_text }
+                prefix = "${numc} "
+            }
+            let margin = if opts.margin > 0i64 { repeat(" ", opts.margin.to_u64()) } else { "" }
+            let line_out = "${margin}${prefix}${colored}"
+            if hl && color {
+                out_s = "${out_s}\u{1b}[${theme.highlight_bg}m${line_out}\u{1b}[0m\n"
+            } else {
+                out_s = "${out_s}${line_out}\n"
+            }
+            pi += 1u64
+            shown += 1u64
+        }
+        i += 1u64
+    }
+    if style.grid && (style.header || style.rule) {
+        out_s = "${out_s}${render_border("", "┴", "", gutter, width, true, color, theme)}\n"
+    }
+    let _ = shown
+    out_s
+}
+
+fn read_stdin_bytes() -> Vec<u8> needs { std.sys.Stdio } {
+    let b = std.bytes.Bytes.new()
+    while true {
+        let n = try { std.sys.Stdio.read_in(mut b)? } catch { std.sys.IoError { .. } => break }
+        if n == 0u64 { break }
+    }
+    b.into_vec()
+}
+
+fn print_languages(langs: Vec<LangDef>) needs { std.sys.Stdio } {
+    for l in langs {
+        let exts = l.extensions.replace(",", ",")
+        out("${l.name}:${exts}\n")
+    }
+}
+
+fn print_themes(themes: Vec<Theme>) needs { std.sys.Stdio } {
+    for t in themes { out("${t.name}\n") }
+}
+
+pub fn main() -> u8 needs { std.sys.Host } {
+    let args = std.os.args()
+    let (opts, status, message) = parse_args(args)
+    if status != 0u8 {
+        err("bat_blood: ${message}")
+        return status
+    }
+    if opts.list_help {
+        print_help()
+        return 0u8
+    }
+    if opts.version {
+        out("bat_blood ${VERSION}\n")
+        return 0u8
+    }
+    let langs = all_languages()
+    let themes = all_themes()
+    if opts.list_languages {
+        print_languages(langs)
+        return 0u8
+    }
+    if opts.list_themes {
+        print_themes(themes)
+        return 0u8
+    }
+    let tty = std.sys.Stdio.is_tty(1)
+    let color = false
+    if opts.color == 1u8 { color = true }
+    else if opts.color == 2u8 { color = false }
+    else { color = tty }
+    let deco = false
+    if opts.decorations == 1u8 { deco = true }
+    else if opts.decorations == 2u8 { deco = false }
+    else { deco = tty }
+    // Validate theme early.
+    let theme_check = find_theme_for(opts, themes.clone())
+    if theme_check is .None {
+        err("bat_blood: unknown theme '${opts.theme}' (try --list-themes)")
+        return 2u8
+    }
+    let output = ""
+    let files: Vec<str> = []
+    for f in opts.files { files.push(f.clone()) }
+    if files.is_empty() { files.push("-".clone()) }
+    let exit_code: u8 = 0u8
+    for f in files {
+        if f == "-" {
+            let data = read_stdin_bytes()
+            let name = if opts.file_name.is_empty() { "".clone() } else { opts.file_name.clone() }
+            output = "${output}${render_file(data, name, opts, langs.clone(), themes.clone(), color, deco)}"
+        } else {
+            let data = try { std.sys.Fs.read(f.clone())? } catch { std.sys.IoError { .. } => {
+                err("bat_blood: '${f}': No such file or directory");
+                exit_code = 1u8;
+                continue
+            } }
+            output = "${output}${render_file(data, f.clone(), opts, langs.clone(), themes.clone(), color, deco)}"
+        }
+    }
+    out(output)
+    exit_code
+}

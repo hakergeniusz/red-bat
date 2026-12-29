@@ -1,0 +1,97 @@
+namespace bat_blood
+
+test "language detection covers extensions, filenames and shebangs" {
+    let langs = all_languages()
+    let rs = detect_language(langs, "src/main.rs", "")
+    assert rs is .Some(i_rs) && langs[i_rs].key == "rust"
+    let mk = detect_language(langs, "Makefile", "")
+    assert mk is .Some(i_mk) && langs[i_mk].key == "makefile"
+    let py = detect_language(langs, "tool", "#!/usr/bin/env python3")
+    assert py is .Some(i_py) && langs[i_py].key == "python"
+    let sh = detect_language(langs, "script", "#!/bin/sh")
+    assert sh is .Some(i_sh) && langs[i_sh].key == "bash"
+    let unknown = detect_language(langs, "blob.unknown", "")
+    assert unknown is .None
+}
+
+test "themes are discoverable and unknown names fail" {
+    let themes = all_themes()
+    assert themes.len() >= 8u64
+    let mono = find_theme(themes, "Monokai Extended")
+    assert mono is .Some(t) && t.key == "Monokai Extended"
+    let auto = find_theme(themes, "auto")
+    assert auto is .Some(_)
+    let light = find_theme(themes, "light")
+    assert light is .Some(tl) && tl.key == "GitHub"
+    assert find_theme(themes, "does-not-exist") is .None
+}
+
+test "highlighter emits ansi styles for comments, keywords and strings" {
+    let langs = all_languages()
+    let themes = all_themes()
+    let rust_i = find_language(langs, "rust") ?? 0u64
+    let lang = langs[rust_i]
+    let theme = themes[0u64]
+    let state = HighlightState {}
+    let (colored, next) = highlight_line("let x = \"hi\"; // note", lang, theme, state)
+    assert !next.in_block
+    assert colored.contains("\u{1b}[")
+    assert colored.contains("38;2;249;38;114")
+    assert colored.contains("38;2;230;219;116")
+    assert colored.contains("38;5;243")
+    let (commented, block_state) = highlight_line("/* start", lang, theme, state)
+    assert block_state.in_block
+    assert commented.contains("38;5;243")
+    let (inside, end_state) = highlight_line("still comment */ let y = 1;", lang, theme, block_state)
+    assert !end_state.in_block
+    assert inside.contains("38;5;243")
+}
+
+test "line range specs resolve single, open and suffix ranges" {
+    let one = resolve_ranges([RangeSpec { raw: "3" }], 10u64)
+    assert one.len() == 1u64
+    assert one[0u64].start == 3u64 && one[0u64].end == 3u64
+    let closed = resolve_ranges([RangeSpec { raw: "2:4" }], 10u64)
+    assert closed[0u64].start == 2u64 && closed[0u64].end == 4u64
+    let open = resolve_ranges([RangeSpec { raw: "8:" }], 10u64)
+    assert open[0u64].start == 8u64 && open[0u64].end == 10u64
+    let suffix = resolve_ranges([RangeSpec { raw: "-3:" }], 10u64)
+    assert suffix[0u64].start == 8u64 && suffix[0u64].end == 10u64
+    let context = resolve_ranges([RangeSpec { raw: "5:5:2" }], 10u64)
+    assert context[0u64].start == 3u64 && context[0u64].end == 7u64
+    assert in_spans(closed, 3u64)
+    assert !in_spans(closed, 5u64)
+}
+
+test "nonprintable, tab expansion and ansi stripping are deterministic" {
+    let shown = nonprintable("a\tb", 4u64, false)
+    assert shown == "a→  b"
+    let carets = nonprintable("x\u{0000}y", 4u64, true)
+    assert carets == "x^@y"
+    assert expand_tabs("a\tb", 4u64) == "a   b"
+    assert strip_ansi("\u{1b}[31mred\u{1b}[0m") == "red"
+    assert format_size_human(18u64) == "18 B"
+    assert format_size_human(1500u64) == "1.5 kB"
+}
+
+test "wrapping supports character, word and truncation modes" {
+    let chars = wrap_line("abcdef", 2u64, 2u8)
+    assert chars.len() == 3u64
+    assert chars[0u64] == "ab" && chars[2u64] == "ef"
+    let words = wrap_line("one two three", 7u64, 3u8)
+    assert words.len() == 2u64
+    assert words[0u64] == "one two"
+    assert words[1u64] == "three"
+    let cut = wrap_line("abcdef", 3u64, 1u8)
+    assert cut.len() == 1u64 && cut[0u64] == "abc"
+}
+
+test "style specs accept presets and additive components" {
+    let base = Style { numbers: true, header: true, grid: true, changes: true, snip: true }
+    let full = parse_style_spec("full", base)
+    assert full.numbers && full.header && full.header_size && full.grid && full.rule
+    let plain = parse_style_spec("plain", base)
+    assert !plain.numbers && !plain.header && !plain.grid
+    let tweaked = parse_style_spec("+header-filesize,-changes", base)
+    assert tweaked.header_size && !tweaked.changes && tweaked.numbers && tweaked.grid
+}

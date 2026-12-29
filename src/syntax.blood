@@ -1,0 +1,461 @@
+/// Syntax metadata, built-in themes and the line-oriented highlighter for bat_blood.
+namespace bat_blood
+
+const ESC: str = "\u{1b}"
+const RESET: str = "\u{1b}[0m"
+
+pub struct LangDef {
+    pub key: str = ""
+    pub name: str = ""
+    pub extensions: str = ""
+    pub filenames: str = ""
+    pub line_comment: str = ""
+    pub block_start: str = ""
+    pub block_end: str = ""
+    pub keywords: str = ""
+    pub constants: str = ""
+    pub markup: bool = false
+    pub markdown: bool = false
+    pub diff: bool = false
+    pub plain: bool = false
+}
+
+pub struct Theme {
+    pub key: str = ""
+    pub name: str = ""
+    pub fg: str = ""
+    pub comment: str = ""
+    pub string: str = ""
+    pub keyword: str = ""
+    pub constant: str = ""
+    pub number: str = ""
+    pub function: str = ""
+    pub type_name: str = ""
+    pub line_no: str = ""
+    pub grid: str = ""
+    pub header: str = ""
+    pub addition: str = ""
+    pub deletion: str = ""
+    pub highlight_bg: str = ""
+}
+
+@derive(Copy)
+pub struct HighlightState {
+    pub in_block: bool = false,
+}
+
+pub fn all_languages() -> Vec<LangDef> {
+    let v: Vec<LangDef> = []
+    v.push(LangDef { key: "blood", name: "Blood", extensions: "blood", line_comment: "//", block_start: "/*", block_end: "*/", keywords: "namespace pub fn let if else while for in return match struct enum service layer needs fails provides move clone true false mut loop break continue continue import const type trait impl linear extern", constants: "true false None Some Ok Err", })
+    v.push(LangDef { key: "rust", name: "Rust", extensions: "rs", line_comment: "//", block_start: "/*", block_end: "*/", keywords: "fn pub let if else while for in return match struct enum impl trait use mod crate self super where async await move const static ref type loop break continue as extern unsafe dyn", constants: "true false None Some Ok Err", })
+    v.push(LangDef { key: "c", name: "C", extensions: "c,h", line_comment: "//", block_start: "/*", block_end: "*/", keywords: "int char void return if else for while switch case break continue struct typedef static const unsigned signed long short float double sizeof enum union goto register volatile extern inline", constants: "NULL true false", })
+    v.push(LangDef { key: "cpp", name: "C++", extensions: "cc,cpp,cxx,c++,hh,hpp,hxx,ipp,inl", line_comment: "//", block_start: "/*", block_end: "*/", keywords: "int char void return if else for while switch case break continue struct typedef static const unsigned signed long short float double sizeof enum union class namespace template public private protected virtual new delete this operator friend using try catch throw auto constexpr nullptr", constants: "NULL true false nullptr", })
+    v.push(LangDef { key: "python", name: "Python", extensions: "py,pyw,pyi", line_comment: "#", keywords: "def class return if elif else for while in not and or is import from as try except finally with lambda yield pass break continue raise global nonlocal async await del assert", constants: "None True False", })
+    v.push(LangDef { key: "bash", name: "Bash", extensions: "sh,bash,zsh,ksh", filenames: ".bashrc,.zshrc,.profile", line_comment: "#", keywords: "if then else elif fi for while do done case esac function in select until time coproc", constants: "true false", })
+    v.push(LangDef { key: "javascript", name: "JavaScript", extensions: "js,jsx,mjs,cjs,ts,tsx", line_comment: "//", block_start: "/*", block_end: "*/", keywords: "const let var function return if else for while do switch case break continue class extends new import export from default async await try catch finally throw typeof instanceof delete void yield static get set of in interface type enum implements public private protected readonly abstract declare namespace", constants: "true false null undefined NaN Infinity this super", })
+    v.push(LangDef { key: "json", name: "JSON", extensions: "json,jsonc,geojson", keywords: "", constants: "true false null", })
+    v.push(LangDef { key: "toml", name: "TOML", extensions: "toml", line_comment: "#", keywords: "", constants: "true false", })
+    v.push(LangDef { key: "yaml", name: "YAML", extensions: "yml,yaml", line_comment: "#", keywords: "", constants: "true false null yes no on off", })
+    v.push(LangDef { key: "go", name: "Go", extensions: "go", line_comment: "//", block_start: "/*", block_end: "*/", keywords: "package import func var const type struct interface map chan go defer select return if else for range switch case default break continue fallthrough goto", constants: "true false nil iota", })
+    v.push(LangDef { key: "java", name: "Java", extensions: "java", line_comment: "//", block_start: "/*", block_end: "*/", keywords: "public private protected class interface extends implements static final abstract synchronized native transient volatile void int long double float boolean char byte short return if else for while switch case default break continue new import package this super try catch finally throw throws instanceof enum record", constants: "true false null", })
+    v.push(LangDef { key: "markup", name: "XML", extensions: "html,htm,xml,svg,xhtml", markup: true, block_start: "<!--", block_end: "-->" })
+    v.push(LangDef { key: "css", name: "CSS", extensions: "css,scss,sass,less", line_comment: "//", block_start: "/*", block_end: "*/", keywords: "important media import supports keyframes font-face charset", constants: "", })
+    v.push(LangDef { key: "markdown", name: "Markdown", extensions: "md,markdown,mdown,mkdn", markdown: true, block_start: "<!--", block_end: "-->" })
+    v.push(LangDef { key: "sql", name: "SQL", extensions: "sql", line_comment: "--", block_start: "/*", block_end: "*/", keywords: "SELECT FROM WHERE INSERT INTO VALUES UPDATE SET DELETE CREATE TABLE DROP ALTER INDEX VIEW JOIN LEFT RIGHT INNER OUTER ON GROUP BY ORDER HAVING LIMIT OFFSET AND OR NOT NULL AS DISTINCT UNION ALL CASE WHEN THEN ELSE END", constants: "NULL TRUE FALSE", })
+    v.push(LangDef { key: "ini", name: "INI", extensions: "ini,cfg,conf,properties,env", line_comment: "#;", keywords: "", constants: "true false yes no", })
+    v.push(LangDef { key: "dockerfile", name: "Dockerfile", extensions: "dockerfile", filenames: "Dockerfile,Containerfile", line_comment: "#", keywords: "FROM RUN CMD LABEL MAINTAINER EXPOSE ENV ADD COPY ENTRYPOINT VOLUME USER WORKDIR ARG ONBUILD STOPSIGNAL HEALTHCHECK SHELL AS", constants: "", })
+    v.push(LangDef { key: "makefile", name: "Makefile", extensions: "mk,make", filenames: "Makefile,GNUmakefile,makefile", line_comment: "#", keywords: "ifeq ifneq ifdef ifndef else endif include define endef export unexport override", constants: "", })
+    v.push(LangDef { key: "diff", name: "Diff", extensions: "diff,patch", diff: true, })
+    v.push(LangDef { key: "plain", name: "Plain Text", extensions: "txt,text,log,csv", plain: true, })
+    v
+}
+
+pub fn lower_owned(s: str) -> str {
+    std.text.ascii_lower_str(s).clone()
+}
+
+pub fn find_language(langs: Vec<LangDef>, name: str) -> Option<u64> {
+    let q = lower_owned(name)
+    let i: u64 = 0u64
+    while i < langs.len() {
+        let l = langs[i]
+        if lower_owned(l.key) == q || lower_owned(l.name) == q { return .Some(i) }
+        for e in l.extensions.split(",") {
+            if lower_owned(e) == q { return .Some(i) }
+        }
+        i += 1u64
+    }
+    .None
+}
+
+pub fn detect_language(langs: Vec<LangDef>, path: str, first_line: str) -> Option<u64> {
+    let base = basename_owned(path)
+    let lower_base = lower_owned(base.clone())
+    let i: u64 = 0u64
+    while i < langs.len() {
+        let l = langs[i]
+        for f in l.filenames.split(",") {
+            if !f.is_empty() && lower_owned(f) == lower_base { return .Some(i) }
+        }
+        i += 1u64
+    }
+    let dot = find_last_dot(base.clone())
+    if dot >= 0i64 {
+        let ext = lower_owned(base[dot.to_u64() + 1u64..base.len()].clone())
+        let j: u64 = 0u64
+        while j < langs.len() {
+            for e in langs[j].extensions.split(",") {
+                if !e.is_empty() && lower_owned(e) == ext { return .Some(j) }
+            }
+            j += 1u64
+        }
+    }
+    let fl = first_line.trim()
+    if fl.starts_with("#!") {
+        let lower = lower_owned(fl.clone())
+        if lower.contains("python") { return find_language(langs, "python") }
+        if lower.contains("bash") || lower.contains("/sh") || lower.contains("zsh") { return find_language(langs, "bash") }
+        if lower.contains("node") || lower.contains("deno") { return find_language(langs, "javascript") }
+    }
+    .None
+}
+
+fn basename_owned(path: str) -> str {
+    let b: [u8] = path
+    let n = b.len()
+    let i = n
+    while i > 0u64 {
+        i -= 1u64
+        if b[i] == 47u8 { return path[i + 1u64..n].clone() }
+    }
+    path.clone()
+}
+
+fn find_last_dot(name: str) -> i64 {
+    let b: [u8] = name
+    let n = b.len()
+    let i = n
+    while i > 0u64 {
+        i -= 1u64
+        if b[i] == 46u8 { return i.to_i64() }
+    }
+    -1i64
+}
+
+pub fn all_themes() -> Vec<Theme> {
+    let v: Vec<Theme> = []
+    v.push(Theme { key: "Monokai Extended", name: "Monokai Extended", fg: "38;5;231", comment: "38;5;243", string: "38;2;230;219;116", keyword: "38;2;249;38;114", constant: "38;2;174;129;255", number: "38;2;174;129;255", function: "38;2;166;226;46", type_name: "38;2;102;217;239", line_no: "38;5;246", grid: "38;5;238", header: "38;5;246", addition: "38;2;166;226;46", deletion: "38;2;249;38;114", highlight_bg: "48;2;73;72;62", })
+    v.push(Theme { key: "Monokai Extended Bright", name: "Monokai Extended Bright", fg: "38;5;255", comment: "38;5;247", string: "38;2;230;219;116", keyword: "38;2;249;38;114", constant: "38;2;174;129;255", number: "38;2;174;129;255", function: "38;2;166;226;46", type_name: "38;2;102;217;239", line_no: "38;5;250", grid: "38;5;242", header: "38;5;250", addition: "38;2;166;226;46", deletion: "38;2;249;38;114", highlight_bg: "48;2;88;87;76", })
+    v.push(Theme { key: "Monokai Extended Light", name: "Monokai Extended Light", fg: "38;2;39;40;34", comment: "38;5;245", string: "38;2;35;97;0", keyword: "38;2;150;0;30", constant: "38;2;80;35;177", number: "38;2;80;35;177", function: "38;2;38;109;0", type_name: "38;2;0;89;156", line_no: "38;5;246", grid: "38;5;247", header: "38;5;243", addition: "38;2;35;97;0", deletion: "38;2;150;0;30", highlight_bg: "48;2;235;232;208", })
+    v.push(Theme { key: "Monokai Extended Origin", name: "Monokai Extended Origin", fg: "38;5;231", comment: "38;5;243", string: "38;2;230;219;116", keyword: "38;2;249;38;114", constant: "38;2;174;129;255", number: "38;2;174;129;255", function: "38;2;166;226;46", type_name: "38;2;102;217;239", line_no: "38;5;246", grid: "38;5;238", header: "38;5;246", addition: "38;2;166;226;46", deletion: "38;2;249;38;114", highlight_bg: "48;2;73;72;62", })
+    v.push(Theme { key: "GitHub", name: "GitHub", fg: "38;2;36;41;47", comment: "38;2;106;115;125", string: "38;2;3;47;98", keyword: "38;2;207;34;46", constant: "38;2;0;92;197", number: "38;2;0;92;197", function: "38;2;102;57;186", type_name: "38;2;0;92;197", line_no: "38;5;246", grid: "38;5;247", header: "38;5;243", addition: "38;2;17;99;41", deletion: "38;2;164;14;38", highlight_bg: "48;2;255;255;204", })
+    v.push(Theme { key: "OneHalfDark", name: "OneHalfDark", fg: "38;2;220;223;228", comment: "38;2;92;99;112", string: "38;2;152;195;121", keyword: "38;2;198;120;221", constant: "38;2;209;154;102", number: "38;2;209;154;102", function: "38;2;97;175;239", type_name: "38;2;229;192;123", line_no: "38;5;245", grid: "38;5;238", header: "38;5;245", addition: "38;2;152;195;121", deletion: "38;2;224;108;117", highlight_bg: "48;2;62;65;73", })
+    v.push(Theme { key: "OneHalfLight", name: "OneHalfLight", fg: "38;2;56;58;66", comment: "38;2;160;161;167", string: "38;2;80;161;79", keyword: "38;2;166;38;164", constant: "38;2;193;132;1", number: "38;2;193;132;1", function: "38;2;64;120;242", type_name: "38;2;193;132;1", line_no: "38;5;246", grid: "38;5;247", header: "38;5;243", addition: "38;2;80;161;79", deletion: "38;2;228;86;73", highlight_bg: "48;2;255;255;204", })
+    v.push(Theme { key: "Dracula", name: "Dracula", fg: "38;2;248;248;242", comment: "38;2;98;114;164", string: "38;2;241;250;140", keyword: "38;2;255;121;198", constant: "38;2;189;147;249", number: "38;2;189;147;249", function: "38;2;80;250;123", type_name: "38;2;139;233;253", line_no: "38;5;245", grid: "38;5;239", header: "38;5;245", addition: "38;2;80;250;123", deletion: "38;2;255;85;85", highlight_bg: "48;2;68;71;90", })
+    v.push(Theme { key: "Nord", name: "Nord", fg: "38;2;216;222;233", comment: "38;2;97;110;136", string: "38;2;163;190;140", keyword: "38;2;129;161;179", constant: "38;2;180;142;173", number: "38;2;180;142;173", function: "38;2;136;192;208", type_name: "38;2;143;188;187", line_no: "38;5;245", grid: "38;5;239", header: "38;5;245", addition: "38;2;163;190;140", deletion: "38;2;191;97;106", highlight_bg: "48;2;59;66;82", })
+    v.push(Theme { key: "TwoDark", name: "TwoDark", fg: "38;2;230;232;234", comment: "38;2;118;124;135", string: "38;2;104;188;124", keyword: "38;2;229;136;103", constant: "38;2;209;154;102", number: "38;2;209;154;102", function: "38;2;97;175;239", type_name: "38;2;229;192;123", line_no: "38;5;245", grid: "38;5;239", header: "38;5;245", addition: "38;2;104;188;124", deletion: "38;2;229;136;103", highlight_bg: "48;2;62;65;73", })
+    v.push(Theme { key: "ansi", name: "ansi", fg: "", comment: "32", string: "32", keyword: "36", constant: "35", number: "33", function: "36", type_name: "36", line_no: "37", grid: "90", header: "37", addition: "32", deletion: "31", highlight_bg: "43", })
+    v
+}
+
+pub fn find_theme(themes: Vec<Theme>, name: str) -> Option<Theme> {
+    let q = lower_owned(name)
+    if q == "auto" || q == "dark" || q == "auto:always" || q == "auto:system" {
+        return .Some(themes[0u64].clone())
+    }
+    if q == "light" { return .Some(themes[4u64].clone()) }
+    let i: u64 = 0u64
+    while i < themes.len() {
+        if lower_owned(themes[i].name) == q { return .Some(themes[i].clone()) }
+        i += 1u64
+    }
+    .None
+}
+
+pub fn paint(text: str, code: str) -> str {
+    if code.is_empty() || text.is_empty() { return text.clone() }
+    "${ESC}[${code}m${text}${RESET}"
+}
+
+fn in_words(words: str, ident: str) -> bool {
+    if words.is_empty() { return false }
+    for w in words.split_whitespace() {
+        if w == ident { return true }
+    }
+    false
+}
+
+fn match_tok(bytes: [u8], pos: u64, tok: str) -> bool {
+    let tb: [u8] = tok
+    let n = tb.len()
+    if n == 0u64 || pos + n > bytes.len() { return false }
+    let i: u64 = 0u64
+    while i < n {
+        if bytes[pos + i] != tb[i] { return false }
+        i += 1u64
+    }
+    true
+}
+
+fn find_tok(bytes: [u8], from: u64, tok: str) -> u64 {
+    let tb: [u8] = tok
+    let n = tb.len()
+    if n == 0u64 || bytes.len() < n { return bytes.len() }
+    let i = from
+    while i + n <= bytes.len() {
+        let j: u64 = 0u64
+        let ok = true
+        while j < n {
+            if bytes[i + j] != tb[j] { ok = false; break }
+            j += 1u64
+        }
+        if ok { return i }
+        i += 1u64
+    }
+    bytes.len()
+}
+
+fn is_ident_start(b: u8) -> bool {
+    (b >= 65u8 && b <= 90u8) || (b >= 97u8 && b <= 122u8) || b == 95u8
+}
+
+fn is_ident_cont(b: u8) -> bool {
+    is_ident_start(b) || (b >= 48u8 && b <= 57u8)
+}
+
+fn markdown_line(line: str, theme: Theme, state: HighlightState) -> (str, HighlightState) {
+    let bytes: [u8] = line
+    let trimmed = line.trim_start()
+    if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+        return (paint(line, theme.string), state)
+    }
+    if trimmed.starts_with("#") {
+        return (paint(line, theme.keyword), state)
+    }
+    if trimmed.starts_with(">") {
+        return (paint(line, theme.comment), state)
+    }
+    // Inline code spans and emphasis markers get token colors; plain text keeps fg.
+    let out_s = ""
+    let plain = ""
+    let i: u64 = 0u64
+    while i < bytes.len() {
+        if bytes[i] == 96u8 {
+            out_s = "${out_s}${paint(plain, theme.fg)}"
+            plain = ""
+            let j = i + 1u64
+            let close = find_tok(bytes, j, "`")
+            if close < bytes.len() {
+                out_s = "${out_s}${paint(line[i..close + 1u64].clone(), theme.string)}"
+                i = close + 1u64
+            } else {
+                out_s = "${out_s}${paint(line[i..bytes.len()].clone(), theme.string)}"
+                i = bytes.len()
+            }
+            continue
+        }
+        plain = "${plain}${line[i..i + 1u64]}"
+        i += 1u64
+    }
+    out_s = "${out_s}${paint(plain, theme.fg)}"
+    (out_s, state)
+}
+
+fn highlight_generic(line: str, lang: LangDef, theme: Theme, state: HighlightState) -> (str, HighlightState) {
+    let bytes: [u8] = line
+    let len = bytes.len()
+    let st = state
+    let pos: u64 = 0u64
+    let out_s = ""
+    let plain = ""
+    while pos < len {
+        if st.in_block {
+            let end = find_tok(bytes, pos, lang.block_end)
+            if end < len {
+                out_s = "${out_s}${paint(plain, theme.fg)}"
+                plain = ""
+                out_s = "${out_s}${paint(line[pos..end + lang.block_end.len()].clone(), theme.comment)}"
+                pos = end + lang.block_end.len()
+                st.in_block = false
+                continue
+            }
+            out_s = "${out_s}${paint(plain, theme.fg)}"
+            plain = ""
+            out_s = "${out_s}${paint(line[pos..len].clone(), theme.comment)}"
+            pos = len
+            continue
+        }
+        if !lang.block_start.is_empty() && match_tok(bytes, pos, lang.block_start) {
+            out_s = "${out_s}${paint(plain, theme.fg)}"
+            plain = ""
+            let end = find_tok(bytes, pos + lang.block_start.len(), lang.block_end)
+            if end < len {
+                out_s = "${out_s}${paint(line[pos..end + lang.block_end.len()].clone(), theme.comment)}"
+                pos = end + lang.block_end.len()
+            } else {
+                out_s = "${out_s}${paint(line[pos..len].clone(), theme.comment)}"
+                pos = len
+                st.in_block = true
+            }
+            continue
+        }
+        if !lang.line_comment.is_empty() {
+            let lc = lang.line_comment
+            let matched = if lc.len() == 1u64 {
+                bytes[pos] == lc.byte(0u64)
+            } else {
+                match_tok(bytes, pos, lc)
+            }
+            if matched {
+                out_s = "${out_s}${paint(plain, theme.fg)}"
+                plain = ""
+                out_s = "${out_s}${paint(line[pos..len].clone(), theme.comment)}"
+                pos = len
+                continue
+            }
+        }
+        let b = bytes[pos]
+        if b == 34u8 || b == 39u8 || b == 96u8 {
+            let quote = if b == 34u8 { "\"" } else if b == 39u8 { "'" } else { "`" }
+            // Treat an apostrophe inside a word as text, not a string.
+            if b == 39u8 && pos > 0u64 && is_ident_cont(bytes[pos - 1u64]) {
+                plain = "${plain}${line[pos..pos + 1u64]}"
+                pos += 1u64
+                continue
+            }
+            out_s = "${out_s}${paint(plain, theme.fg)}"
+            plain = ""
+            let j = pos + 1u64
+            let closed = false
+            while j < len {
+                if bytes[j] == 92u8 && j + 1u64 < len { j += 2u64; continue }
+                if bytes[j] == b { closed = true; j += 1u64; break }
+                j += 1u64
+            }
+            out_s = "${out_s}${paint(line[pos..j].clone(), theme.string)}"
+            pos = j
+            let _ = closed
+            continue
+        }
+        if b >= 48u8 && b <= 57u8 {
+            out_s = "${out_s}${paint(plain, theme.fg)}"
+            plain = ""
+            let j = pos + 1u64
+            while j < len {
+                let c = bytes[j]
+                if (c >= 48u8 && c <= 57u8) || (c >= 65u8 && c <= 70u8) || (c >= 97u8 && c <= 102u8) || c == 95u8 || c == 46u8 || c == 120u8 || c == 88u8 {
+                    j += 1u64
+                } else { break }
+            }
+            out_s = "${out_s}${paint(line[pos..j].clone(), theme.number)}"
+            pos = j
+            continue
+        }
+        if is_ident_start(b) {
+            let j = pos + 1u64
+            while j < len && is_ident_cont(bytes[j]) { j += 1u64 }
+            let ident = line[pos..j].clone()
+            let after = j
+            while after < len && (bytes[after] == 32u8 || bytes[after] == 9u8) { after += 1u64 }
+            let is_call = after < len && bytes[after] == 40u8
+            if in_words(lang.constants, ident) {
+                out_s = "${out_s}${paint(plain, theme.fg)}"
+                plain = ""
+                out_s = "${out_s}${paint(ident, theme.constant)}"
+            } else if in_words(lang.keywords, ident) {
+                out_s = "${out_s}${paint(plain, theme.fg)}"
+                plain = ""
+                out_s = "${out_s}${paint(ident, theme.keyword)}"
+            } else if is_call {
+                out_s = "${out_s}${paint(plain, theme.fg)}"
+                plain = ""
+                out_s = "${out_s}${paint(ident, theme.function)}"
+            } else if ident.len() > 1u64 && ident.byte(0u64) >= 65u8 && ident.byte(0u64) <= 90u8 {
+                out_s = "${out_s}${paint(plain, theme.fg)}"
+                plain = ""
+                out_s = "${out_s}${paint(ident, theme.type_name)}"
+            } else {
+                plain = "${plain}${ident}"
+            }
+            pos = j
+            continue
+        }
+        plain = "${plain}${line[pos..pos + 1u64]}"
+        pos += 1u64
+    }
+    out_s = "${out_s}${paint(plain, theme.fg)}"
+    (out_s, st)
+}
+
+fn highlight_markup(line: str, theme: Theme, state: HighlightState) -> (str, HighlightState) {
+    let bytes: [u8] = line
+    let len = bytes.len()
+    let st = state
+    let pos: u64 = 0u64
+    let out_s = ""
+    while pos < len {
+        if st.in_block {
+            let end = find_tok(bytes, pos, "-->")
+            if end < len {
+                out_s = "${out_s}${paint(line[pos..end + 3u64].clone(), theme.comment)}"
+                pos = end + 3u64
+                st.in_block = false
+            } else {
+                out_s = "${out_s}${paint(line[pos..len].clone(), theme.comment)}"
+                pos = len
+            }
+            continue
+        }
+        if match_tok(bytes, pos, "<!--") {
+            let end = find_tok(bytes, pos, "-->")
+            if end < len {
+                out_s = "${out_s}${paint(line[pos..end + 3u64].clone(), theme.comment)}"
+                pos = end + 3u64
+            } else {
+                out_s = "${out_s}${paint(line[pos..len].clone(), theme.comment)}"
+                pos = len
+                st.in_block = true
+            }
+            continue
+        }
+        if bytes[pos] == 60u8 {
+            let end = find_tok(bytes, pos, ">")
+            if end < len {
+                out_s = "${out_s}${paint(line[pos..end + 1u64].clone(), theme.keyword)}"
+                pos = end + 1u64
+            } else {
+                out_s = "${out_s}${paint(line[pos..len].clone(), theme.keyword)}"
+                pos = len
+            }
+            continue
+        }
+        let start = pos
+        while pos < len && bytes[pos] != 60u8 { pos += 1u64 }
+        out_s = "${out_s}${paint(line[start..pos].clone(), theme.fg)}"
+    }
+    (out_s, st)
+}
+
+fn highlight_diff(line: str, theme: Theme, state: HighlightState) -> (str, HighlightState) {
+    if line.starts_with("+++") || line.starts_with("---") {
+        return (paint(line, theme.header), state)
+    }
+    if line.starts_with("@@") {
+        return (paint(line, theme.keyword), state)
+    }
+    if line.starts_with("+") {
+        return (paint(line, theme.addition), state)
+    }
+    if line.starts_with("-") {
+        return (paint(line, theme.deletion), state)
+    }
+    (paint(line, theme.fg), state)
+}
+
+pub fn highlight_line(line: str, lang: LangDef, theme: Theme, state: HighlightState) -> (str, HighlightState) {
+    if lang.plain { return (line.clone(), state) }
+    if lang.diff { return highlight_diff(line, theme, state) }
+    if lang.markdown { return markdown_line(line, theme, state) }
+    if lang.markup { return highlight_markup(line, theme, state) }
+    highlight_generic(line, lang, theme, state)
+}
