@@ -468,11 +468,11 @@ pub fn strip_ansi(s: str) -> str {
         if b[i] >= 0x80u8 {
             let n = utf8_len(b[i])
             let end = if i + n <= len { i + n } else { len }
-            out_s = "${out_s}${s[i..end]}"
+            out_s.push(s[i..end])
             i = end
             continue
         }
-        out_s = "${out_s}${s[i..i + 1u64]}"
+        out_s.push(s[i..i + 1u64])
         i += 1u64
     }
     out_s
@@ -490,18 +490,18 @@ pub fn expand_tabs(s: str, tabs: u64) -> str {
             let k: u64 = 0u64
             while k < spaces { out_s.push(" "); k += 1u64 }
             col += spaces
+            i += 1u64
         } else if b[i] >= 0x80u8 {
             let n = utf8_len(b[i])
             let end = if i + n <= b.len() { i + n } else { b.len() }
-            out_s = "${out_s}${s[i..end]}"
+            out_s.push(s[i..end])
             col += 1u64
             i = end
-            continue
         } else {
-            out_s = "${out_s}${s[i..i + 1u64]}"
+            out_s.push(s[i..i + 1u64])
             col += 1u64
+            i += 1u64
         }
-        i += 1u64
     }
     out_s
 }
@@ -516,44 +516,47 @@ pub fn nonprintable(s: str, tabs: u64, caret: bool) -> str {
         if c == 9u8 {
             let width = if tabs == 0u64 { 1u64 } else { tabs - (col % tabs) }
             if width >= 2u64 {
-                out_s = "${out_s}├"
+                out_s.push("├")
                 let k: u64 = 2u64
                 while k < width { out_s.push("─"); k += 1u64 }
-                out_s = "${out_s}┤"
+                out_s.push("┤")
             } else {
-                out_s = "${out_s}→"
+                out_s.push("→")
             }
             col += width
+            i += 1u64
         } else if c == 32u8 {
             out_s.push("·")
             col += 1u64
+            i += 1u64
         } else if c < 32u8 || c == 127u8 {
             if caret {
                 if c == 127u8 {
-                    out_s = "${out_s}^?"
+                    out_s.push("^?")
                 } else {
                     let caret_chars = "@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_"
                     let cc = c.to_u64()
-                    out_s = "${out_s}^${caret_chars[cc..cc + 1u64]}"
+                    out_s.push("^")
+                    out_s.push(caret_chars[cc..cc + 1u64])
                 }
             } else {
                 let pics = ["␀", "␁", "␂", "␃", "␄", "␅", "␆", "␇", "␈", "␉", "␊", "␋", "␌", "␍", "␎", "␏", "␐", "␑", "␒", "␓", "␔", "␕", "␖", "␗", "␘", "␙", "␚", "␛", "␜", "␝", "␞", "␟", "␡"]
                 let pi = if c == 127u8 { 32u64 } else { c.to_u64() }
-                out_s = "${out_s}${pics[pi]}"
+                out_s.push(pics[pi])
             }
             col += 1u64
+            i += 1u64
         } else if c >= 0x80u8 {
             let n = utf8_len(c)
             let end = if i + n <= b.len() { i + n } else { b.len() }
-            out_s = "${out_s}${s[i..end]}"
+            out_s.push(s[i..end])
             col += 1u64
             i = end
-            continue
         } else {
-            out_s = "${out_s}${s[i..i + 1u64]}"
+            out_s.push(s[i..i + 1u64])
             col += 1u64
+            i += 1u64
         }
-        i += 1u64
     }
     out_s
 }
@@ -758,19 +761,24 @@ fn render_header_block(text: str, gutter: u64, width: u64, color: bool, theme: T
     let out_s = ""
     for piece in pieces {
         let lead = repeat(" ", gutter)
+        out_s.push(lead)
         if color {
-            let bar = paint("│ ", theme.grid)
-            let colon = find_char(piece, 58u8)
+            out_s.push(paint("│ ", theme.grid))
+            let colon = find_char(piece.clone(), 58u8)
             if colon < piece.len() {
                 let head = piece[0u64..colon + 1u64].clone()
                 let rest = piece[colon + 1u64..piece.len()].trim().clone()
-                out_s = "${out_s}${lead}${bar}${head} ${paint(rest, "1")}\n"
+                out_s.push(head)
+                out_s.push(" ")
+                out_s.push(paint(rest, "1"))
             } else {
-                out_s = "${out_s}${lead}${bar}${piece}\n"
+                out_s.push(piece)
             }
         } else {
-            out_s = "${out_s}${lead}│ ${piece}\n"
+            out_s.push("│ ")
+            out_s.push(piece)
         }
+        out_s.push("\n")
     }
     out_s
 }
@@ -834,20 +842,26 @@ fn render_file(data: Vec<u8>, display_name: str, opts: Options, langs: Vec<LangD
     let gutter = if style.grid { nw + 1u64 } else if style.numbers { nw } else { 0u64 }
     let out_s = ""
     if style.grid && style.header {
-        out_s = "${out_s}${render_border("", "┬", "", gutter, width, true, color, theme)}\n"
+        out_s.push(render_border("", "┬", "", gutter, width, true, color, theme))
+        out_s.push("\n")
         if !label.is_empty() {
-            out_s = "${out_s}${render_header_block("File: ${label}", gutter, width, color, theme)}"
+            out_s.push(render_header_block("File: ${label}", gutter, width, color, theme))
         }
         if style.header_size {
-            out_s = "${out_s}${render_header_block("Size: ${format_size_human(data.len())}", gutter, width, color, theme)}"
+            out_s.push(render_header_block("Size: ${format_size_human(data.len())}", gutter, width, color, theme))
         }
-        out_s = "${out_s}${render_border("", "┼", "", gutter, width, true, color, theme)}\n"
+        out_s.push(render_border("", "┼", "", gutter, width, true, color, theme))
+        out_s.push("\n")
     } else {
         if style.header && !display_name.is_empty() {
-            out_s = "${out_s}File: ${display_name}\n"
+            out_s.push("File: ")
+            out_s.push(display_name.clone())
+            out_s.push("\n")
         }
         if style.header_size {
-            out_s = "${out_s}Size: ${format_size_human(data.len())}\n"
+            out_s.push("Size: ")
+            out_s.push(format_size_human(data.len()))
+            out_s.push("\n")
         }
     }
     let state = HighlightState {}
@@ -915,16 +929,22 @@ fn render_file(data: Vec<u8>, display_name: str, opts: Options, langs: Vec<LangD
             let margin = if opts.margin > 0i64 { repeat(" ", opts.margin.to_u64()) } else { "" }
             let line_out = "${margin}${prefix}${colored}"
             if hl && color {
-                out_s = "${out_s}\u{1b}[${theme.highlight_bg}m${line_out}\u{1b}[0m\n"
+                out_s.push("\u{1b}[")
+                out_s.push(theme.highlight_bg)
+                out_s.push("m")
+                out_s.push(line_out)
+                out_s.push("\u{1b}[0m\n")
             } else {
-                out_s = "${out_s}${line_out}\n"
+                out_s.push(line_out)
+                out_s.push("\n")
             }
             pi += 1u64
         }
         i += 1u64
     }
     if style.grid && (style.header || style.rule) {
-        out_s = "${out_s}${render_border("", "┴", "", gutter, width, true, color, theme)}\n"
+        out_s.push(render_border("", "┴", "", gutter, width, true, color, theme))
+        out_s.push("\n")
     }
     out_s
 }

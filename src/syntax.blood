@@ -194,15 +194,47 @@ pub fn find_theme(themes: Vec<Theme>, name: str) -> Option<Theme> {
     .None
 }
 
+fn push_painted(mut out: str, text: str, code: str) {
+    if text.is_empty() { return }
+    if code.is_empty() { out.push(text); return }
+    out.push(ESC)
+    out.push("[")
+    out.push(code)
+    out.push("m")
+    out.push(text)
+    out.push(RESET)
+}
+
 pub fn paint(text: str, code: str) -> str {
-    if code.is_empty() || text.is_empty() { return text.clone() }
-    "${ESC}[${code}m${text}${RESET}"
+    let out_s = ""
+    push_painted(mut out_s, text, code)
+    out_s
+}
+
+fn is_word_ws(b: u8) -> bool {
+    b == 32u8 || b == 9u8 || b == 10u8 || b == 13u8
 }
 
 fn in_words(words: str, ident: str) -> bool {
-    if words.is_empty() { return false }
-    for w in words.split_whitespace() {
-        if w == ident { return true }
+    if words.is_empty() || ident.is_empty() { return false }
+    let wb: [u8] = words
+    let ib: [u8] = ident
+    let n = wb.len()
+    let m = ib.len()
+    let i: u64 = 0u64
+    while i < n {
+        while i < n && is_word_ws(wb[i]) { i += 1u64 }
+        let start = i
+        while i < n && !is_word_ws(wb[i]) { i += 1u64 }
+        if i - start == m {
+            let j: u64 = 0u64
+            let ok = true
+            while j < m {
+                if wb[start + j] != ib[j] { ok = false; break }
+                j += 1u64
+            }
+            if ok { return true }
+        }
     }
     false
 }
@@ -320,28 +352,28 @@ fn highlight_generic(line: str, lang: LangDef, theme: Theme, state: HighlightSta
         if st.in_block {
             let end = find_tok(bytes, pos, lang.block_end)
             if end < len {
-                out_s = "${out_s}${paint(plain, theme.fg)}"
+                push_painted(mut out_s, plain, theme.fg)
                 plain = ""
-                out_s = "${out_s}${paint(line[pos..end + lang.block_end.len()].clone(), comment_code)}"
+                push_painted(mut out_s, line[pos..end + lang.block_end.len()], comment_code)
                 pos = end + lang.block_end.len()
                 st.in_block = false
                 continue
             }
-            out_s = "${out_s}${paint(plain, theme.fg)}"
+            push_painted(mut out_s, plain, theme.fg)
             plain = ""
-            out_s = "${out_s}${paint(line[pos..len].clone(), comment_code)}"
+            push_painted(mut out_s, line[pos..len], comment_code)
             pos = len
             continue
         }
         if !lang.block_start.is_empty() && match_tok(bytes, pos, lang.block_start) {
-            out_s = "${out_s}${paint(plain, theme.fg)}"
+            push_painted(mut out_s, plain, theme.fg)
             plain = ""
             let end = find_tok(bytes, pos + lang.block_start.len(), lang.block_end)
             if end < len {
-                out_s = "${out_s}${paint(line[pos..end + lang.block_end.len()].clone(), comment_code)}"
+                push_painted(mut out_s, line[pos..end + lang.block_end.len()], comment_code)
                 pos = end + lang.block_end.len()
             } else {
-                out_s = "${out_s}${paint(line[pos..len].clone(), comment_code)}"
+                push_painted(mut out_s, line[pos..len], comment_code)
                 pos = len
                 st.in_block = true
             }
@@ -356,22 +388,21 @@ fn highlight_generic(line: str, lang: LangDef, theme: Theme, state: HighlightSta
                 match_tok(bytes, pos, lc)
             }
             if matched {
-                out_s = "${out_s}${paint(plain, theme.fg)}"
+                push_painted(mut out_s, plain, theme.fg)
                 plain = ""
-                out_s = "${out_s}${paint(line[pos..len].clone(), comment_code)}"
+                push_painted(mut out_s, line[pos..len], comment_code)
                 pos = len
                 continue
             }
         }
         let b = bytes[pos]
         if b == 34u8 || b == 39u8 || b == 96u8 {
-            // Treat an apostrophe inside a word as text, not a string.
             if b == 39u8 && pos > 0u64 && is_ident_cont(bytes[pos - 1u64]) {
-                plain = "${plain}${line[pos..pos + 1u64]}"
+                plain.push(line[pos..pos + 1u64])
                 pos += 1u64
                 continue
             }
-            out_s = "${out_s}${paint(plain, theme.fg)}"
+            push_painted(mut out_s, plain, theme.fg)
             plain = ""
             let j = pos + 1u64
             while j < len {
@@ -382,14 +413,14 @@ fn highlight_generic(line: str, lang: LangDef, theme: Theme, state: HighlightSta
             let mut_k = j
             while mut_k < len && (bytes[mut_k] == 32u8 || bytes[mut_k] == 9u8) { mut_k += 1u64 }
             let code = if lang.key == "json" && mut_k < len && bytes[mut_k] == 58u8 { theme.json_key } else { theme.string }
-            out_s = "${out_s}${paint(line[pos..j].clone(), code)}"
+            push_painted(mut out_s, line[pos..j], code)
             pos = j
             prev_word = ""
             prev_byte = b
             continue
         }
         if b >= 48u8 && b <= 57u8 {
-            out_s = "${out_s}${paint(plain, theme.fg)}"
+            push_painted(mut out_s, plain, theme.fg)
             plain = ""
             let j = pos + 1u64
             while j < len {
@@ -398,7 +429,7 @@ fn highlight_generic(line: str, lang: LangDef, theme: Theme, state: HighlightSta
                     j += 1u64
                 } else { break }
             }
-            out_s = "${out_s}${paint(line[pos..j].clone(), theme.number)}"
+            push_painted(mut out_s, line[pos..j], theme.number)
             pos = j
             prev_word = ""
             prev_byte = b
@@ -414,32 +445,32 @@ fn highlight_generic(line: str, lang: LangDef, theme: Theme, state: HighlightSta
             let member_ctx = pos > 0u64 && (bytes[pos - 1u64] == 46u8 || bytes[pos - 1u64] == 58u8)
             let self_param = ident == "self" && (prev_byte == 38u8 || prev_byte == 40u8 || prev_byte == 44u8) && !theme.parameter.is_empty()
             if self_param {
-                out_s = "${out_s}${paint(plain, theme.fg)}"
+                push_painted(mut out_s, plain, theme.fg)
                 plain = ""
-                out_s = "${out_s}${paint(ident.clone(), theme.parameter)}"
+                push_painted(mut out_s, ident, theme.parameter)
             } else if in_words(lang.constants, ident) {
-                out_s = "${out_s}${paint(plain, theme.fg)}"
+                push_painted(mut out_s, plain, theme.fg)
                 plain = ""
-                out_s = "${out_s}${paint(ident.clone(), theme.constant)}"
+                push_painted(mut out_s, ident, theme.constant)
             } else if in_words(lang.keywords, ident) {
-                out_s = "${out_s}${paint(plain, theme.fg)}"
+                push_painted(mut out_s, plain, theme.fg)
                 plain = ""
-                out_s = "${out_s}${paint(ident.clone(), theme.keyword)}"
+                push_painted(mut out_s, ident, theme.keyword)
             } else if is_call && is_def_keyword(prev_word) {
-                out_s = "${out_s}${paint(plain, theme.fg)}"
+                push_painted(mut out_s, plain, theme.fg)
                 plain = ""
-                out_s = "${out_s}${paint(ident.clone(), theme.function)}"
+                push_painted(mut out_s, ident, theme.function)
             } else if is_call && !member_ctx {
-                out_s = "${out_s}${paint(plain, theme.fg)}"
+                push_painted(mut out_s, plain, theme.fg)
                 plain = ""
                 let code = if theme.call.is_empty() { theme.keyword } else { theme.call }
-                out_s = "${out_s}${paint(ident.clone(), code)}"
+                push_painted(mut out_s, ident, code)
             } else if ident.len() > 1u64 && ident.byte(0u64) >= 65u8 && ident.byte(0u64) <= 90u8 {
-                out_s = "${out_s}${paint(plain, theme.fg)}"
+                push_painted(mut out_s, plain, theme.fg)
                 plain = ""
-                out_s = "${out_s}${paint(ident.clone(), theme.type_name)}"
+                push_painted(mut out_s, ident, theme.type_name)
             } else {
-                plain = "${plain}${ident}"
+                plain.push(ident)
             }
             prev_word = ident
             prev_byte = bytes[j - 1u64]
@@ -448,20 +479,20 @@ fn highlight_generic(line: str, lang: LangDef, theme: Theme, state: HighlightSta
         }
         if is_operator_byte(b) && !theme.operator.is_empty() {
             if b == 45u8 && pos + 1u64 < len && bytes[pos + 1u64] == 62u8 {
-                plain = "${plain}->"
+                plain.push("->")
                 pos += 2u64
                 prev_word = ""
                 prev_byte = 62u8
                 continue
             }
             if b == 47u8 && pos + 1u64 < len && bytes[pos + 1u64] == 47u8 {
-                plain = "${plain}${line[pos..pos + 1u64]}"
+                plain.push(line[pos..pos + 1u64])
                 pos += 1u64
                 continue
             }
-            out_s = "${out_s}${paint(plain, theme.fg)}"
+            push_painted(mut out_s, plain, theme.fg)
             plain = ""
-            out_s = "${out_s}${paint(line[pos..pos + 1u64].clone(), theme.operator)}"
+            push_painted(mut out_s, line[pos..pos + 1u64], theme.operator)
             pos += 1u64
             prev_word = ""
             prev_byte = b
@@ -470,18 +501,18 @@ fn highlight_generic(line: str, lang: LangDef, theme: Theme, state: HighlightSta
         if b >= 0x80u8 {
             let n = utf8_seq_len(b)
             let end = if pos + n <= len { pos + n } else { len }
-            plain = "${plain}${line[pos..end]}"
+            plain.push(line[pos..end])
             prev_word = ""
             prev_byte = b
             pos = end
             continue
         }
-        plain = "${plain}${line[pos..pos + 1u64]}"
+        plain.push(line[pos..pos + 1u64])
         if b != 32u8 && b != 9u8 { prev_word = "" }
         prev_byte = b
         pos += 1u64
     }
-    out_s = "${out_s}${paint(plain, theme.fg)}"
+    push_painted(mut out_s, plain, theme.fg)
     (out_s, st)
 }
 
