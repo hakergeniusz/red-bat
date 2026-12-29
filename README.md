@@ -82,6 +82,6 @@ differential parity script passes against bat 0.27.0 for non-colour output.
 
 ## License
 
-MITNC-1.0 (see `LICENSE`). This is an independent Blood implementation; bat
+MIT (see `LICENSE`). This is an independent Blood implementation; bat
 itself is MIT/Apache-2.0 and upstream was used only as a behavioral/CLI
 reference.
