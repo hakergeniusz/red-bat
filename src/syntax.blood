@@ -1,5 +1,5 @@
-/// Syntax metadata, built-in themes and the line-oriented highlighter for bat_blood.
-namespace bat_blood
+/// Syntax metadata, built-in themes and the line-oriented highlighter for red_bat.
+namespace red_bat
 
 const ESC: str = "\u{1b}"
 const RESET: str = "\u{1b}[0m"

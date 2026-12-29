@@ -1,4 +1,4 @@
-# bat_blood
+# red_bat
 
 A native [Blood](https://github.com/anomalyco/blood) rewrite of
 [bat](https://github.com/sharkdp/bat), started as a clean-room local project in
@@ -15,8 +15,8 @@ Requires Blood 0.0.26.
 ```sh
 blood check
 blood test --release
-blood build --release bat_blood.main -o bat-blood
-./bat-blood --help
+blood build --release red_bat.main -o red-bat
+./red-bat --help
 ```
 
 ## Implemented in the first milestone

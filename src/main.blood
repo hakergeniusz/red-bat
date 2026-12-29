@@ -1,5 +1,5 @@
-/// bat_blood - a native Blood rewrite of bat, starting with the core pretty-printer.
-namespace bat_blood
+/// red_bat - a native Blood rewrite of bat, starting with the core pretty-printer.
+namespace red_bat
 
 const VERSION: str = "0.1.0"
 
@@ -287,8 +287,8 @@ fn find_char(s: str, ch: u8) -> u64 {
 }
 
 priv fn print_help() needs { std.sys.Stdio } {
-    out("bat_blood - a cat clone with syntax highlighting (Blood rewrite)\n\n")
-    out("Usage: bat_blood [OPTIONS] [FILE]...\n\n")
+    out("red_bat - a cat clone with syntax highlighting (Blood rewrite)\n\n")
+    out("Usage: red_bat [OPTIONS] [FILE]...\n\n")
     out("  -A, --show-all              show non-printable characters\n")
     out("  -p, --plain                 plain style; -pp also disables paging\n")
     out("  -l, --language <lang>       set syntax language\n")
@@ -713,7 +713,7 @@ fn render_file(data: Vec<u8>, display_name: str, opts: Options, langs: Vec<LangD
     }
     if data.len() == 0u64 && opts.quiet_empty { return "" }
     if is_binary(data) && !opts.show_all && !opts.binary_as_text {
-        err("bat_blood: '${display_name}': binary file (use -A or --binary=as-text to display)");
+        err("red_bat: '${display_name}': binary file (use -A or --binary=as-text to display)");
         return ""
     }
     let text = std.text.from_utf8_lossy(data.clone())
@@ -871,7 +871,7 @@ pub fn main() -> u8 needs { std.sys.Host } {
     let args = std.os.args()
     let (opts, status, message) = parse_args(args)
     if status != 0u8 {
-        err("bat_blood: ${message}")
+        err("red_bat: ${message}")
         return status
     }
     if opts.list_help {
@@ -879,7 +879,7 @@ pub fn main() -> u8 needs { std.sys.Host } {
         return 0u8
     }
     if opts.version {
-        out("bat_blood ${VERSION}\n")
+        out("red_bat ${VERSION}\n")
         return 0u8
     }
     let langs = all_languages()
@@ -904,7 +904,7 @@ pub fn main() -> u8 needs { std.sys.Host } {
     // Validate theme early.
     let theme_check = find_theme_for(opts, themes.clone())
     if theme_check is .None {
-        err("bat_blood: unknown theme '${opts.theme}' (try --list-themes)")
+        err("red_bat: unknown theme '${opts.theme}' (try --list-themes)")
         return 2u8
     }
     let output = ""
@@ -919,7 +919,7 @@ pub fn main() -> u8 needs { std.sys.Host } {
             output = "${output}${render_file(data, name, opts, langs.clone(), themes.clone(), color, deco)}"
         } else {
             let data = try { std.sys.Fs.read(f.clone())? } catch { std.sys.IoError { .. } => {
-                err("bat_blood: '${f}': No such file or directory");
+                err("red_bat: '${f}': No such file or directory");
                 exit_code = 1u8;
                 continue
             } }
