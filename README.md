@@ -43,6 +43,17 @@ blood build --release red_bat.main -o red-bat
   `-p/--plain` (and `-pp` paging alias), `--paging`, `--pager` parsing,
   `--map-syntax`, `--ignored-suffix`, `--file-name`.
 
+## Differential parity
+
+`tools/parity.sh` compares `red-bat` against `/usr/bin/bat` (0.27.0) on a
+generated fixture. The current suite passes **35/35** structural cases with
+`--color=never`: plain, default/full/custom styles, multiple files, line
+ranges, numbering/nonblank numbering, tabs, non-printables (unicode/caret),
+wrapping/chop modes, header wrapping at narrow widths, binary banners,
+squeeze-blank, quiet-empty and additive style specs. Colour/syntax highlighting
+output is not byte-identical because red-bat uses its own lightweight lexer and
+theme table rather than bat's full Sublime grammar database.
+
 ## Known gaps (next milestones)
 
 - Actual pager spawning (`less`/built-in pager) is not wired yet; output is
@@ -61,7 +72,8 @@ blood build --release red_bat.main -o red-bat
 
 `tests/bat_tests.blood` covers language detection, themes, highlighting,
 line-range parsing, non-printable/tab/ANSI handling, wrapping, size formatting
-and style specs. 7/7 tests pass with Blood 0.0.26.
+and style specs. 7/7 unit tests pass with Blood 0.0.26, and the 35-case
+differential parity script passes against bat 0.27.0 for non-colour output.
 
 ## License
 

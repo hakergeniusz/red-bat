@@ -65,7 +65,7 @@ test "line range specs resolve single, open and suffix ranges" {
 
 test "nonprintable, tab expansion and ansi stripping are deterministic" {
     let shown = nonprintable("a\tb", 4u64, false)
-    assert shown == "a→  b"
+    assert shown == "a├─┤b"
     let carets = nonprintable("x\u{0000}y", 4u64, true)
     assert carets == "x^@y"
     assert expand_tabs("a\tb", 4u64) == "a   b"
@@ -83,7 +83,7 @@ test "wrapping supports character, word and truncation modes" {
     assert words[0u64] == "one two"
     assert words[1u64] == "three"
     let cut = wrap_line("abcdef", 3u64, 1u8)
-    assert cut.len() == 1u64 && cut[0u64] == "abc"
+    assert cut.len() == 1u64 && cut[0u64] == "abcdef"
 }
 
 test "style specs accept presets and additive components" {
@@ -93,5 +93,5 @@ test "style specs accept presets and additive components" {
     let plain = parse_style_spec("plain", base)
     assert !plain.numbers && !plain.header && !plain.grid
     let tweaked = parse_style_spec("+header-filesize,-changes", base)
-    assert tweaked.header_size && !tweaked.changes && tweaked.numbers && tweaked.grid
+    assert tweaked.header_size && !tweaked.changes && !tweaked.numbers && !tweaked.grid
 }

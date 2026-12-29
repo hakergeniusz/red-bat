@@ -328,7 +328,9 @@ fn parse_style_spec(spec: str, base: Style) -> Style {
         if c.is_empty() { continue }
         if !c.starts_with("+") && !c.starts_with("-") { reset = false; break }
     }
-    if reset { st = base } else { st = Style {} }
+    let _ = base
+    let _ = reset
+    st = Style {}
     for raw in spec.split(",") {
         let c = lower_owned(raw.trim().clone())
         let add = true
@@ -491,9 +493,14 @@ pub fn nonprintable(s: str, tabs: u64, caret: bool) -> str {
         let c = b[i]
         if c == 9u8 {
             let width = if tabs == 0u64 { 1u64 } else { tabs - (col % tabs) }
-            out_s = "${out_s}→"
-            let k: u64 = 1u64
-            while k < width { out_s.push(" "); k += 1u64 }
+            if width >= 2u64 {
+                out_s = "${out_s}├"
+                let k: u64 = 2u64
+                while k < width { out_s.push("─"); k += 1u64 }
+                out_s = "${out_s}┤"
+            } else {
+                out_s = "${out_s}→"
+            }
             col += width
         } else if c == 32u8 {
             out_s.push("·")
@@ -524,45 +531,46 @@ pub fn nonprintable(s: str, tabs: u64, caret: bool) -> str {
 
 pub fn wrap_line(s: str, width: u64, mode: u8) -> Vec<str> {
     let out_lines: Vec<str> = []
-    if width == 0u64 || s.len() <= width && mode != 2u8 {
+    if width == 0u64 || mode == 1u8 {
         out_lines.push(s.clone())
         return out_lines
     }
-    if mode == 1u8 {
-        // never: truncate to the width
-        let b: [u8] = s
-        let cut = if width < b.len() { width } else { b.len() }
-        while cut > 0u64 && cut < b.len() && (b[cut] & 0xc0u8) == 0x80u8 { cut -= 1u64 }
-        out_lines.push(s[0u64..cut].clone())
+    if s.len() <= width && mode != 2u8 {
+        out_lines.push(s.clone())
         return out_lines
     }
     if mode == 3u8 {
-        // word wrapping
-        let words = s.split_whitespace()
-        let cur = ""
-        for w in words {
-            if cur.is_empty() {
-                if w.len() <= width { cur = w.clone() }
-                else {
-                    let b: [u8] = w
-                    let pos: u64 = 0u64
-                    while pos < b.len() {
-                        let end = if pos + width < b.len() { pos + width } else { b.len() }
-                        out_lines.push(w[pos..end].clone())
-                        pos = end
-                    }
-                }
-            } else if cur.len() + 1u64 + w.len() <= width {
-                cur = "${cur} ${w}"
+        let rest = s.clone()
+        while rest.len() > width {
+            let b: [u8] = rest
+            let limit = width
+            let cut = limit
+            let skip = false
+            if limit < b.len() && (b[limit] == 32u8 || b[limit] == 9u8) {
+                cut = limit
+                skip = true
             } else {
-                out_lines.push(cur)
-                cur = w.clone()
+                let leading = first_nonspace(b)
+                let k = limit
+                let found = false
+                while k > leading {
+                    if b[k - 1u64] == 32u8 || b[k - 1u64] == 9u8 { cut = k - 1u64; found = true; break }
+                    k -= 1u64
+                }
+                if found && cut > leading {
+                    skip = true
+                } else {
+                    cut = limit
+                    while cut > 0u64 && cut < b.len() && (b[cut] & 0xc0u8) == 0x80u8 { cut -= 1u64 }
+                }
             }
+            out_lines.push(rest[0u64..cut].clone())
+            let next_start = if skip { cut + 1u64 } else { cut }
+            rest = rest[next_start..rest.len()].clone()
         }
-        if !cur.is_empty() || out_lines.is_empty() { out_lines.push(cur) }
+        if !rest.is_empty() || out_lines.is_empty() { out_lines.push(rest) }
         return out_lines
     }
-    // character wrapping
     let b: [u8] = s
     let pos: u64 = 0u64
     while pos < b.len() {
@@ -573,6 +581,12 @@ pub fn wrap_line(s: str, width: u64, mode: u8) -> Vec<str> {
     }
     if out_lines.is_empty() { out_lines.push("".clone()) }
     out_lines
+}
+
+fn first_nonspace(b: [u8]) -> u64 {
+    let i: u64 = 0u64
+    while i < b.len() && (b[i] == 32u8 || b[i] == 9u8) { i += 1u64 }
+    i
 }
 
 fn find_theme_for(opts: Options, themes: Vec<Theme>) -> Option<Theme> needs { std.sys.Env } {
@@ -706,32 +720,60 @@ fn digits(n: u64) -> u64 {
     d
 }
 
+fn render_header_block(text: str, gutter: u64, width: u64, color: bool, theme: Theme) -> str {
+    let prefix_len = gutter + 2u64
+    let avail = if width > prefix_len { width - prefix_len } else { 1u64 }
+    let pieces = wrap_line(text, avail, 2u8)
+    let out_s = ""
+    for piece in pieces {
+        let lead = repeat(" ", gutter)
+        if color {
+            out_s = "${out_s}${lead}│ ${paint(piece, theme.header)}\n"
+        } else {
+            out_s = "${out_s}${lead}│ ${piece}\n"
+        }
+    }
+    out_s
+}
+
 fn render_file(data: Vec<u8>, display_name: str, opts: Options, langs: Vec<LangDef>, themes: Vec<Theme>, color: bool, deco: bool) -> str needs { std.sys.Stdio, std.sys.Env } {
     let theme = match find_theme_for(opts, themes.clone()) {
         .Some(t) => t,
         .None => themes[0u64].clone(),
     }
     if data.len() == 0u64 && opts.quiet_empty { return "" }
+    let style = effective_style(opts, deco)
+    let width = terminal_width(opts)
+    let label = if display_name.is_empty() { opts.file_name.clone() } else { display_name.clone() }
+    let nw = 4u64
+    let gutter = if style.grid { nw + 1u64 } else if style.numbers { nw } else { 0u64 }
     if is_binary(data) && !opts.show_all && !opts.binary_as_text {
-        err("red_bat: '${display_name}': binary file (use -A or --binary=as-text to display)");
-        return ""
+        if style.grid && style.header {
+            let out_s = "${render_border("", "┬", "", gutter, width, true, color, theme)}\n"
+            let file_text = if label.is_empty() { "File: STDIN   <BINARY>".clone() } else { "File: ${label}   <BINARY>" }
+            let header = render_header_block(file_text, gutter, width, color, theme)
+            let size_line = if style.header_size { render_header_block("Size: ${format_size_human(data.len())}", gutter, width, color, theme) } else { "".clone() }
+            let bottom = "${render_border("", "┴", "", gutter, width, true, color, theme)}\n"
+            return "${out_s}${header}${size_line}${bottom}"
+        }
+        if style.grid || style.numbers || style.header || color {
+            err("\u{1b}[33m[bat warning]\u{1b}[0m: Binary content from file '${label}' will not be printed to the terminal (but will be present if the output of 'bat' is piped). You can use 'bat -A' to show the binary file contents.")
+            return ""
+        }
+        return std.text.from_utf8_lossy(data.clone())
     }
     let text = std.text.from_utf8_lossy(data.clone())
     let first_line = if text.split("\n").len() > 0u64 { text.split("\n")[0u64].clone() } else { "" }
     let lang = language_spec_for(opts, langs.clone(), if display_name.is_empty() { opts.file_name.clone() } else { display_name.clone() }, first_line)
     let lines = split_lines(text)
-    let strip = opts.strip_ansi == 1u8 || (opts.strip_ansi == 0u8 && !lang.plain)
-    // --strip-ansi defaults to never for compatibility; only explicit always strips.
     let do_strip = opts.strip_ansi == 1u8
-    let _ = strip
     if do_strip {
         let cleaned: Vec<str> = []
         for l in lines { cleaned.push(strip_ansi(l)) }
         lines = cleaned
     }
-    // Squeeze consecutive blanks.
-    let do_squeeze = opts.squeeze_blank || opts.squeeze_limit > 0u64
-    let squeeze_max = if opts.squeeze_limit > 0u64 { opts.squeeze_limit } else if opts.squeeze_blank { 1u64 } else { 0u64 }
+    let do_squeeze = opts.squeeze_blank
+    let squeeze_max = if opts.squeeze_limit > 0u64 { opts.squeeze_limit } else { 1u64 }
     if do_squeeze {
         let squeezed: Vec<str> = []
         let blank_run: u64 = 0u64
@@ -749,60 +791,59 @@ fn render_file(data: Vec<u8>, display_name: str, opts: Options, langs: Vec<LangD
     let total: u64 = lines.len()
     let spans = resolve_ranges(opts.ranges.clone(), total)
     let hl_spans = resolve_ranges(opts.highlight.clone(), total)
-    let style = effective_style(opts, deco)
-    let width = terminal_width(opts)
-    let max_line = total
-    let nw = if digits(max_line) < 4u64 { 4u64 } else { digits(max_line) }
+    let nw = if digits(total) < 4u64 { 4u64 } else { digits(total) }
     let gutter = if style.grid { nw + 1u64 } else if style.numbers { nw } else { 0u64 }
     let out_s = ""
     if style.grid && style.header {
         out_s = "${out_s}${render_border("", "┬", "", gutter, width, true, color, theme)}\n"
-        let label = if display_name.is_empty() { opts.file_name.clone() } else { display_name.clone() }
         if !label.is_empty() {
-            let lead = repeat(" ", gutter)
-            let plain_line = "${lead}│ File: ${label}"
-            let line = if color { "${lead}│ ${paint("File: ${label}", theme.header)}" } else { plain_line }
-            out_s = "${out_s}${line}\n"
+            out_s = "${out_s}${render_header_block("File: ${label}", gutter, width, color, theme)}"
         }
         if style.header_size {
-            let lead = repeat(" ", gutter)
-            let plain_line = "${lead}│ Size: ${format_size_human(data.len())}"
-            let sline = if color { "${lead}│ ${paint("Size: ${format_size_human(data.len())}", theme.header)}" } else { plain_line }
-            out_s = "${out_s}${sline}\n"
+            out_s = "${out_s}${render_header_block("Size: ${format_size_human(data.len())}", gutter, width, color, theme)}"
         }
         out_s = "${out_s}${render_border("", "┼", "", gutter, width, true, color, theme)}\n"
-    } else if style.header && !display_name.is_empty() {
-        out_s = "${out_s}File: ${display_name}\n"
+    } else {
+        if style.header && !display_name.is_empty() {
+            out_s = "${out_s}File: ${display_name}\n"
+        }
+        if style.header_size {
+            out_s = "${out_s}Size: ${format_size_human(data.len())}\n"
+        }
     }
     let state = HighlightState {}
-    let shown: u64 = 0u64
-    let line_no = 0u64
+    let nb_counter: u64 = 0u64
     let i: u64 = 0u64
     while i < total {
         let ln = i + 1u64
         let raw = lines[i].clone()
         let in_range = if spans.is_empty() { true } else { in_spans(spans.clone(), ln) }
         if !in_range { i += 1u64; continue }
-        // Add a range snip marker before a gap when multiple spans are requested.
         let is_blank = raw.trim().is_empty()
+        if !is_blank { nb_counter += 1u64 }
+        let decorate_content = style.numbers || style.grid || style.header
         let content = raw.clone()
         if opts.show_all {
-            content = nonprintable(content, opts.tabs, opts.notation_caret)
-            content = "${content}␊"
-        } else {
+            let ending = if opts.notation_caret { "^J" } else { "␊" }
+            content = "${nonprintable(content, opts.tabs, opts.notation_caret)}${ending}"
+        } else if decorate_content {
             content = expand_tabs(content, opts.tabs)
         }
-        let pieces = wrap_line(content, if width > gutter + 2u64 { width - gutter - 2u64 } else { 1u64 }, opts.wrap)
-        // Auto wrapping only applies when output is a terminal; piped output stays cat-friendly.
-        let wrap_mode = opts.wrap
-        if !opts.wrap_set && !opts.chop { wrap_mode = 0u8 }
-        if wrap_mode == 0u8 { pieces = [content.clone()].clone() }
+        let prefix_len = if style.grid { nw + 3u64 } else if style.numbers { nw + 1u64 } else { 0u64 }
+        let avail = if width > prefix_len { width - prefix_len } else { 1u64 }
+        let use_wrap = deco && opts.wrap != 1u8
+        let pieces: Vec<str> = if use_wrap {
+            wrap_line(content, avail, if opts.wrap == 0u8 { 3u8 } else { opts.wrap })
+        } else {
+            let one: Vec<str> = []
+            one.push(content.clone())
+            one
+        }
         let pi: u64 = 0u64
         while pi < pieces.len() {
             let piece = pieces[pi].clone()
             let colored = piece.clone()
             if color {
-                // Multi-line block state only advances on the original line; wrapped pieces share the first pass's state.
                 let (h, ns) = highlight_line(piece, lang, theme, state)
                 colored = h
                 if pi + 1u64 == pieces.len() { state = ns }
@@ -811,10 +852,12 @@ fn render_file(data: Vec<u8>, display_name: str, opts: Options, langs: Vec<LangD
             let prefix = ""
             let number_text = ""
             if style.numbers {
-                if opts.number_nonblank && is_blank {
-                    number_text = repeat(" ", nw)
+                let numbered = pi == 0u64 && !(opts.number_nonblank && is_blank)
+                if numbered {
+                    let value = if opts.number_nonblank { nb_counter } else { ln }
+                    number_text = pad_left("${value}", nw)
                 } else {
-                    number_text = pad_left("${ln}", nw)
+                    number_text = repeat(" ", nw)
                 }
             }
             if style.grid {
@@ -836,14 +879,12 @@ fn render_file(data: Vec<u8>, display_name: str, opts: Options, langs: Vec<LangD
                 out_s = "${out_s}${line_out}\n"
             }
             pi += 1u64
-            shown += 1u64
         }
         i += 1u64
     }
     if style.grid && (style.header || style.rule) {
         out_s = "${out_s}${render_border("", "┴", "", gutter, width, true, color, theme)}\n"
     }
-    let _ = shown
     out_s
 }
 
