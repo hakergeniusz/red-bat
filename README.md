@@ -19,6 +19,16 @@ blood build --release red_bat.main -o red-bat
 ./red-bat --help
 ```
 
+## Install
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hakergeniusz/red-bat/main/install.sh | sh
+```
+
+Downloads the latest release for Linux x86_64/aarch64 or macOS arm64/x86_64,
+verifies its SHA-256 checksum, and installs `red-bat` to `~/.local/bin`
+(override with `BINDIR=/some/dir`; pin a version with `VERSION=0.1.0`).
+
 ## Implemented in the first milestone
 
 - Reads files and stdin (`-` or no arguments), multiple-file output, binary
