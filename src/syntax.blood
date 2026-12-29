@@ -237,6 +237,14 @@ fn find_tok(bytes: [u8], from: u64, tok: str) -> u64 {
     bytes.len()
 }
 
+fn utf8_seq_len(b: u8) -> u64 {
+    if b < 0x80u8 { 1u64 }
+    else if b >= 0xc0u8 && b < 0xe0u8 { 2u64 }
+    else if b >= 0xe0u8 && b < 0xf0u8 { 3u64 }
+    else if b >= 0xf0u8 { 4u64 }
+    else { 1u64 }
+}
+
 fn is_ident_start(b: u8) -> bool {
     (b >= 65u8 && b <= 90u8) || (b >= 97u8 && b <= 122u8) || b == 95u8
 }
@@ -274,6 +282,13 @@ fn markdown_line(line: str, theme: Theme, state: HighlightState) -> (str, Highli
                 out_s = "${out_s}${paint(line[i..bytes.len()].clone(), theme.string)}"
                 i = bytes.len()
             }
+            continue
+        }
+        if bytes[i] >= 0x80u8 {
+            let n = utf8_seq_len(bytes[i])
+            let end = if i + n <= bytes.len() { i + n } else { bytes.len() }
+            plain = "${plain}${line[i..end]}"
+            i = end
             continue
         }
         plain = "${plain}${line[i..i + 1u64]}"
@@ -450,6 +465,15 @@ fn highlight_generic(line: str, lang: LangDef, theme: Theme, state: HighlightSta
             pos += 1u64
             prev_word = ""
             prev_byte = b
+            continue
+        }
+        if b >= 0x80u8 {
+            let n = utf8_seq_len(b)
+            let end = if pos + n <= len { pos + n } else { len }
+            plain = "${plain}${line[pos..end]}"
+            prev_word = ""
+            prev_byte = b
+            pos = end
             continue
         }
         plain = "${plain}${line[pos..pos + 1u64]}"

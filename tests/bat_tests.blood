@@ -95,3 +95,9 @@ test "style specs accept presets and additive components" {
     let tweaked = parse_style_spec("+header-filesize,-changes", base)
     assert tweaked.header_size && !tweaked.changes && !tweaked.numbers && !tweaked.grid
 }
+
+test "unicode text survives tabs, nonprintables and ansi stripping" {
+    assert expand_tabs("α\tb", 4u64) == "α   b"
+    assert nonprintable("α\tb", 4u64, false) == "α├─┤b"
+    assert strip_ansi("\u{1b}[31mαβ\u{1b}[0m") == "αβ"
+}

@@ -442,6 +442,14 @@ pub fn format_size_human(size: u64) -> str {
     if frac == 0u64 { "${whole} ${suffix}" } else { "${whole}.${frac} ${suffix}" }
 }
 
+fn utf8_len(b: u8) -> u64 {
+    if b < 0x80u8 { 1u64 }
+    else if b >= 0xc0u8 && b < 0xe0u8 { 2u64 }
+    else if b >= 0xe0u8 && b < 0xf0u8 { 3u64 }
+    else if b >= 0xf0u8 { 4u64 }
+    else { 1u64 }
+}
+
 pub fn strip_ansi(s: str) -> str {
     let b: [u8] = s
     let len = b.len()
@@ -455,6 +463,13 @@ pub fn strip_ansi(s: str) -> str {
                 while i < len && !(b[i] >= 64u8 && b[i] <= 126u8) { i += 1u64 }
                 if i < len { i += 1u64 }
             }
+            continue
+        }
+        if b[i] >= 0x80u8 {
+            let n = utf8_len(b[i])
+            let end = if i + n <= len { i + n } else { len }
+            out_s = "${out_s}${s[i..end]}"
+            i = end
             continue
         }
         out_s = "${out_s}${s[i..i + 1u64]}"
@@ -475,6 +490,13 @@ pub fn expand_tabs(s: str, tabs: u64) -> str {
             let k: u64 = 0u64
             while k < spaces { out_s.push(" "); k += 1u64 }
             col += spaces
+        } else if b[i] >= 0x80u8 {
+            let n = utf8_len(b[i])
+            let end = if i + n <= b.len() { i + n } else { b.len() }
+            out_s = "${out_s}${s[i..end]}"
+            col += 1u64
+            i = end
+            continue
         } else {
             out_s = "${out_s}${s[i..i + 1u64]}"
             col += 1u64
@@ -520,6 +542,13 @@ pub fn nonprintable(s: str, tabs: u64, caret: bool) -> str {
                 out_s = "${out_s}${pics[pi]}"
             }
             col += 1u64
+        } else if c >= 0x80u8 {
+            let n = utf8_len(c)
+            let end = if i + n <= b.len() { i + n } else { b.len() }
+            out_s = "${out_s}${s[i..end]}"
+            col += 1u64
+            i = end
+            continue
         } else {
             out_s = "${out_s}${s[i..i + 1u64]}"
             col += 1u64
