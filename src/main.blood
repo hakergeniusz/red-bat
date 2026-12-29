@@ -595,6 +595,8 @@ fn find_theme_for(opts: Options, themes: Vec<Theme>) -> Option<Theme> needs { st
     }
     let env_theme = std.sys.Env.var_non_empty("BAT_THEME")
     if env_theme is .Some(v) { return find_theme(themes, v) }
+    let mono = find_theme(themes.clone(), "Monokai Extended")
+    if mono is .Some(t) { return .Some(t) }
     .Some(themes[0u64].clone())
 }
 
@@ -728,7 +730,15 @@ fn render_header_block(text: str, gutter: u64, width: u64, color: bool, theme: T
     for piece in pieces {
         let lead = repeat(" ", gutter)
         if color {
-            out_s = "${out_s}${lead}│ ${paint(piece, theme.header)}\n"
+            let bar = paint("│ ", theme.grid)
+            let colon = find_char(piece, 58u8)
+            if colon < piece.len() {
+                let head = piece[0u64..colon + 1u64].clone()
+                let rest = piece[colon + 1u64..piece.len()].trim().clone()
+                out_s = "${out_s}${lead}${bar}${head} ${paint(rest, "1")}\n"
+            } else {
+                out_s = "${out_s}${lead}${bar}${piece}\n"
+            }
         } else {
             out_s = "${out_s}${lead}│ ${piece}\n"
         }
@@ -863,9 +873,11 @@ fn render_file(data: Vec<u8>, display_name: str, opts: Options, langs: Vec<LangD
             if style.grid {
                 if style.numbers {
                     let numc = if color { paint(number_text, theme.line_no) } else { number_text }
-                    prefix = "${numc} │ "
+                    let bar = if color { paint("│", theme.grid) } else { "│".clone() }
+                    prefix = "${numc} ${bar} "
                 } else {
-                    prefix = "${pad_left("", nw)} │ "
+                    let bar = if color { paint("│", theme.grid) } else { "│".clone() }
+                    prefix = "${pad_left("", nw)} ${bar} "
                 }
             } else if style.numbers {
                 let numc = if color { paint(number_text, theme.line_no) } else { number_text }

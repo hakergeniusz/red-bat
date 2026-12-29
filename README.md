@@ -36,9 +36,12 @@ blood build --release red_bat.main -o red-bat
   Bash, JavaScript/TypeScript, JSON, TOML, YAML, Go, Java, XML/HTML, CSS,
   Markdown, SQL, INI, Dockerfile, Makefile, Diff, Plain Text), with line/block
   comments, strings, numbers, keywords, constants, functions and types.
-- Built-in themes: Monokai Extended variants, GitHub, OneHalfDark/Light,
-  Dracula, Nord, TwoDark and ansi; `--list-themes`, `--list-languages`,
-  `--theme` and `BAT_THEME`/`BAT_STYLE`/`COLUMNS` environment handling.
+- Built-in themes: all 27 bat themes (1337, Catppuccin variants, Coldark,
+  DarkNeon, Dracula, GitHub, Monokai Extended variants, Nord, OneHalf,
+  Solarized, Sublime Snazzy, TwoDark, ansi, base16, gruvbox, zenburn);
+  colour palettes are generated from bat's own theme colours in
+  `tools/gen_themes.py`. `--list-themes`, `--list-languages`, `--theme` and
+  `BAT_THEME`/`BAT_STYLE`/`COLUMNS` environment handling.
 - Colors/decorations auto/always/never, `-f/--force-colorization`,
   `-p/--plain` (and `-pp` paging alias), `--paging`, `--pager` parsing,
   `--map-syntax`, `--ignored-suffix`, `--file-name`.
@@ -50,9 +53,11 @@ generated fixture. The current suite passes **35/35** structural cases with
 `--color=never`: plain, default/full/custom styles, multiple files, line
 ranges, numbering/nonblank numbering, tabs, non-printables (unicode/caret),
 wrapping/chop modes, header wrapping at narrow widths, binary banners,
-squeeze-blank, quiet-empty and additive style specs. Colour/syntax highlighting
-output is not byte-identical because red-bat uses its own lightweight lexer and
-theme table rather than bat's full Sublime grammar database.
+squeeze-blank, quiet-empty and additive style specs. Colour output uses the same 256-colour/ANSI palette as bat for all 27 themes,
+and the default Monokai Extended theme matches bat's per-character colours on
+common Rust, shell and JSON constructs. Exact byte-level segmentation and
+complex scope rules still differ because red-bat uses its own lightweight lexer
+rather than bat's full Sublime grammar database.
 
 ## Known gaps (next milestones)
 

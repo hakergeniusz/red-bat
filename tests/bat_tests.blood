@@ -16,7 +16,7 @@ test "language detection covers extensions, filenames and shebangs" {
 
 test "themes are discoverable and unknown names fail" {
     let themes = all_themes()
-    assert themes.len() >= 8u64
+    assert themes.len() == 27u64
     let mono = find_theme(themes, "Monokai Extended")
     assert mono is .Some(t) && t.key == "Monokai Extended"
     let auto = find_theme(themes, "auto")
@@ -31,20 +31,20 @@ test "highlighter emits ansi styles for comments, keywords and strings" {
     let themes = all_themes()
     let rust_i = find_language(langs, "rust") ?? 0u64
     let lang = langs[rust_i]
-    let theme = themes[0u64]
+    let theme = find_theme(themes, "Monokai Extended") ?? Theme {}
     let state = HighlightState {}
     let (colored, next) = highlight_line("let x = \"hi\"; // note", lang, theme, state)
     assert !next.in_block
     assert colored.contains("\u{1b}[")
-    assert colored.contains("38;2;249;38;114")
-    assert colored.contains("38;2;230;219;116")
-    assert colored.contains("38;5;243")
+    assert colored.contains("38;5;81")
+    assert colored.contains("38;5;186")
+    assert colored.contains("38;5;242")
     let (commented, block_state) = highlight_line("/* start", lang, theme, state)
     assert block_state.in_block
-    assert commented.contains("38;5;243")
+    assert commented.contains("38;5;242")
     let (inside, end_state) = highlight_line("still comment */ let y = 1;", lang, theme, block_state)
     assert !end_state.in_block
-    assert inside.contains("38;5;243")
+    assert inside.contains("38;5;242")
 }
 
 test "line range specs resolve single, open and suffix ranges" {
