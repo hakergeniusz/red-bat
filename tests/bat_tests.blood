@@ -230,3 +230,25 @@ test "terminal width offsets resolve against detected width" {
     assert resolve_terminal_width(Options {}, 120u64) == 120u64
     assert resolve_terminal_width(minus, 5u64) == 1u64
 }
+
+test "markdown fenced blocks highlight embedded syntax and theme bold" {
+    let langs = all_languages()
+    let md_lang = langs[find_language(langs, "markdown") ?? 0u64]
+    let mono = find_theme(all_themes(), "Monokai Extended") ?? Theme {}
+    let state = HighlightState {}
+    let (open_fence, fence_state) = highlight_line("```rust", md_lang, mono, state)
+    assert open_fence.contains("38;5;231")
+    assert open_fence.contains("38;5;141")
+    assert fence_state.in_fence
+    assert fence_state.fence_lang == (find_language(langs, "rust") ?? 0u64)
+    let (code_line, code_state) = highlight_line("fn main() { let x = 1; }", md_lang, mono, fence_state)
+    assert code_line.contains("38;5;81")
+    assert code_line.contains("38;5;149")
+    assert code_state.in_fence
+    let (close_fence, closed) = highlight_line("```", md_lang, mono, code_state)
+    assert close_fence.contains("38;5;231")
+    assert !closed.in_fence
+    let dracula = find_theme(all_themes(), "Dracula") ?? Theme {}
+    let (bold, _) = highlight_line("**bold**", md_lang, dracula, state)
+    assert bold.contains("1;38;5;215")
+}

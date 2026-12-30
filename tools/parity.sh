@@ -78,3 +78,5 @@ run_case unicode_wrap --decorations=always --color=never --style=default --pagin
 run_case unicode_wrap_word --decorations=always --color=never --style=default --paging=never --wrap=word --terminal-width=40 "$FIX/unicode.txt"
 run_color_case color_md_default --decorations=always --style=numbers --paging=never --terminal-width=60 "$FIX/unicode.md"
 run_color_case color_md_dracula --theme=Dracula --decorations=always --style=numbers --paging=never --terminal-width=40 "$FIX/unicode.md"
+printf '# Fence\n\n```rust\nfn main() { let x = 1; }\n```\n' > "$FIX/fence.md"
+run_color_case color_md_fence --decorations=always --style=numbers --paging=never --terminal-width=40 "$FIX/fence.md"

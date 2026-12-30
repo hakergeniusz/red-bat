@@ -65,13 +65,14 @@ verifies its SHA-256 checksum, and installs `red-bat` to `~/.local/bin`
 ## Differential parity
 
 `tools/parity.sh` compares `red-bat` against `/usr/bin/bat` (0.27.0) on a
-generated fixture. The current suite passes **39/39** cases: 37 structural
+generated fixture. The current suite passes **40/40** cases: 37 structural
 cases with `--color=never` (plain, default/full/custom styles, multiple files,
 line ranges, numbering/nonblank numbering, tabs, non-printables
 (unicode/caret), Unicode wrapping/chop modes, header wrapping at narrow
 widths, binary banners, squeeze-blank, quiet-empty and additive style specs)
-plus 2 per-character colour cases comparing active ANSI styles against bat,
-including Markdown spans across wrapped lines and the Dracula theme. Colour
+plus 3 per-character colour cases comparing active ANSI styles against bat,
+including Markdown spans across wrapped lines, the Dracula theme and fenced
+Markdown code blocks. Colour
 output uses the same 256-colour/ANSI palette as bat for all 27 themes, and the
 default Monokai Extended theme matches bat's per-character colours on common
 Rust, shell, JSON and Markdown constructs. Exact byte-level SGR segmentation
@@ -96,8 +97,8 @@ lexer rather than bat's full Sublime grammar database.
 
 `tests/bat_tests.blood` covers language detection, themes, highlighting
 (including wrapped Markdown spans), line-range parsing, non-printable/tab/ANSI
-handling, display-width wrapping, terminal-width offsets, size formatting and
-style specs. 16/16 unit tests pass with Blood 0.0.26, and all 39 differential
+handling, display-width wrapping, terminal-width offsets, fenced Markdown
+blocks, size formatting and style specs. 17/17 unit tests pass with Blood 0.0.26, and all 40 differential
 parity cases pass against bat 0.27.0.
 
 ## License

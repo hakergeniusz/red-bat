@@ -91,6 +91,7 @@ def main():
         md_out = run_bat(name, ['--decorations=never', '--style=plain'], md)
         heading = find_code(md_out, 'Heading', exact=True)
         markup_code = find_code(md_out, 'code', exact=True)
+        markup_bold = find_code(md_out, 'bold', exact=True)
         bullet = find_code(md_out, '-', exact=True)
         type_name = find_code(plain, 'Result', exact=True)
         if not type_name:
@@ -109,7 +110,7 @@ def main():
         deletion = find_code(diff, 'old line', exact=True)
         addition = find_code(diff, 'new line', exact=True)
         def q(s): return s.replace('\\', '\\\\').replace('"', '\\"')
-        print(f'    v.push(Theme {{ key: "{q(name)}", name: "{q(name)}", fg: "{q(fg)}", comment: "{q(comment)}", string: "{q(string)}", keyword: "{q(keyword)}", constant: "{q(constant)}", number: "{q(number)}", function: "{q(function)}", call: "{q(call)}", parameter: "{q(parameter)}", heading: "{q(heading)}", markup_code: "{q(markup_code)}", bullet: "{q(bullet)}", operator: "{q(operator)}", json_key: "{q(key)}", type_name: "{q(type_name)}", line_no: "{q(line_no)}", grid: "{q(grid)}", header: "{q(header)}", addition: "{q(addition)}", deletion: "{q(deletion)}", highlight_bg: "{q(highlight_bg)}", }})')
+        print(f'    v.push(Theme {{ key: "{q(name)}", name: "{q(name)}", fg: "{q(fg)}", comment: "{q(comment)}", string: "{q(string)}", keyword: "{q(keyword)}", constant: "{q(constant)}", number: "{q(number)}", function: "{q(function)}", call: "{q(call)}", parameter: "{q(parameter)}", heading: "{q(heading)}", markup_code: "{q(markup_code)}", markup_bold: "{q(markup_bold)}", bullet: "{q(bullet)}", operator: "{q(operator)}", json_key: "{q(key)}", type_name: "{q(type_name)}", line_no: "{q(line_no)}", grid: "{q(grid)}", header: "{q(header)}", addition: "{q(addition)}", deletion: "{q(deletion)}", highlight_bg: "{q(highlight_bg)}", }})')
 
 if __name__ == '__main__':
     main()

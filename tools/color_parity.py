@@ -5,7 +5,7 @@ import sys
 
 OSC = re.compile(r"\x1b\][^\x07]*(?:\x07|\x1b\\)")
 SGR = re.compile(r"\x1b\[([0-9;]*)m")
-OTHER_ESC = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+OTHER_ESC = re.compile(r"\x1b\[[0-9;?]*[A-DF-LN-Za-ln-z]")
 
 
 def styled_lines(path):
