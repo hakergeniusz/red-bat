@@ -35,7 +35,7 @@ def styled_lines(path):
 
 def main():
     if len(sys.argv) != 3:
-        print("usage: color_parity.py BAT_OUTPUT RED_BAT_OUTPUT", file=sys.stderr)
+        print("usage: color_parity.py BAT_OUTPUT VESPER_OUTPUT", file=sys.stderr)
         return 2
     left = styled_lines(sys.argv[1])
     right = styled_lines(sys.argv[2])
