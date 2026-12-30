@@ -1,4 +1,4 @@
-namespace red_bat
+namespace vesper
 
 test "language detection covers extensions, filenames and shebangs" {
     let langs = all_languages()
@@ -148,7 +148,20 @@ test "highlighter handles json keys, shell comments and diff colors" {
     assert add.contains("38;5;149") && del.contains("38;5;203")
     let md_lang = langs[find_language(langs, "markdown") ?? 0u64]
     let (head, _) = highlight_line("# Heading", md_lang, theme, state)
-    assert head.contains("38;5;81")
+    assert head.contains("38;5;208")
+    let (mdline, _) = highlight_line("- item with `code`", md_lang, theme, state)
+    assert mdline.contains("38;5;243")
+    assert mdline.contains("38;5;203")
+    let (open_piece, open_state) = highlight_line("text with `open", md_lang, theme, state)
+    assert open_state.in_inline_code
+    let (close_piece, close_state) = highlight_line("close` after", md_lang, theme, open_state)
+    assert close_piece.starts_with("\u{1b}[38;5;203m")
+    assert !close_state.in_inline_code
+    let (bold_piece, bold_state) = highlight_line("**bold", md_lang, theme, state)
+    assert bold_state.in_bold
+    let (bold_end, bold_done) = highlight_line("end** tail", md_lang, theme, bold_state)
+    assert bold_end.starts_with("\u{1b}[1;38;5;203m")
+    assert !bold_done.in_bold
     let markup_lang = langs[find_language(langs, "html") ?? 0u64]
     let (tag, _) = highlight_line("<div>text</div>", markup_lang, theme, state)
     assert tag.contains("38;5;81")
@@ -162,8 +175,13 @@ test "wrapping handles words, indentation and unicode boundaries" {
     assert code.len() == 2u64
     assert code[0u64] == "    println!(" && code[1u64] == "\"hi\");"
     let uni = wrap_line("αβγδε", 4u64, 2u8)
-    assert uni.len() == 3u64
-    assert uni[0u64] == "αβ" && uni[2u64] == "ε"
+    assert uni.len() == 2u64
+    assert uni[0u64] == "αβγδ" && uni[1u64] == "ε"
+    assert display_width("a—b") == 3u64
+    let em = wrap_line("abc—def", 4u64, 2u8)
+    assert em.len() == 2u64 && em[0u64] == "abc—" && em[1u64] == "def"
+    let wide = wrap_line("a界b", 3u64, 2u8)
+    assert wide.len() == 2u64 && wide[0u64] == "a界" && wide[1u64] == "b"
 }
 
 test "line splitting, binary detection and size units" {
@@ -198,4 +216,39 @@ test "themes cover all bat names and aliases" {
     assert find_theme(themes.clone(), "dark") is .Some(t) && t.key == "Monokai Extended"
     assert find_theme(themes.clone(), "light") is .Some(t) && t.key == "GitHub"
     assert find_theme(themes, "Dracula") is .Some(t) && t.key == "Dracula"
+}
+
+test "terminal width offsets resolve against detected width" {
+    let explicit = Options { terminal_width: 96i64 }
+    assert resolve_terminal_width(explicit, 120u64) == 96u64
+    let (plus, st_plus, _) = parse_args(["--terminal-width=+10"])
+    assert st_plus == 0u8 && plus.width_is_offset
+    assert resolve_terminal_width(plus, 120u64) == 130u64
+    let (minus, st_minus, _) = parse_args(["--terminal-width=-10"])
+    assert st_minus == 0u8 && minus.width_is_offset
+    assert resolve_terminal_width(minus, 120u64) == 110u64
+    assert resolve_terminal_width(Options {}, 120u64) == 120u64
+    assert resolve_terminal_width(minus, 5u64) == 1u64
+}
+
+test "markdown fenced blocks highlight embedded syntax and theme bold" {
+    let langs = all_languages()
+    let md_lang = langs[find_language(langs, "markdown") ?? 0u64]
+    let mono = find_theme(all_themes(), "Monokai Extended") ?? Theme {}
+    let state = HighlightState {}
+    let (open_fence, fence_state) = highlight_line("```rust", md_lang, mono, state)
+    assert open_fence.contains("38;5;231")
+    assert open_fence.contains("38;5;141")
+    assert fence_state.in_fence
+    assert fence_state.fence_lang == (find_language(langs, "rust") ?? 0u64)
+    let (code_line, code_state) = highlight_line("fn main() { let x = 1; }", md_lang, mono, fence_state)
+    assert code_line.contains("38;5;81")
+    assert code_line.contains("38;5;149")
+    assert code_state.in_fence
+    let (close_fence, closed) = highlight_line("```", md_lang, mono, code_state)
+    assert close_fence.contains("38;5;231")
+    assert !closed.in_fence
+    let dracula = find_theme(all_themes(), "Dracula") ?? Theme {}
+    let (bold, _) = highlight_line("**bold**", md_lang, dracula, state)
+    assert bold.contains("1;38;5;215")
 }

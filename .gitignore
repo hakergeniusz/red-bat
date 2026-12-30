@@ -1,5 +1,5 @@
 # Build output
-/red-bat
+/vesper
 /bat
 /target/
 /dist/
@@ -23,3 +23,5 @@ __pycache__/
 *.log
 *.tmp
 *.cache
+
+/red-bat
