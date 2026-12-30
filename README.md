@@ -86,7 +86,10 @@ lexer rather than bat's full Sublime grammar database.
 - Git diff mode (`-d`) and change markers are accepted but not implemented.
 - Syntax assets are an internal lightweight highlighter, not bat's full
   Sublime syntax database; complex grammars, heredocs, and some multi-line
-  strings will differ from bat.
+  strings will differ from bat. This includes a bat Markdown grammar quirk
+  where a heading after a list item with an unclosed `~` (for example
+  `- >~300 ...` in `AGENTS.md`) loses its heading color; vesper keeps the
+  valid heading color instead of reproducing that quirk.
 - Wrapping of ANSI-colored multi-token lines and highlight-line backgrounds
   are approximate; `--strip-ansi` defaults to never and only strips with
   `--strip-ansi=always`; `--sanitize` is parsed but not applied.
