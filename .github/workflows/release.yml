@@ -64,12 +64,12 @@ jobs:
           export BLOOD_STD_STORE="$BLOOD_TOOL_DIR/std-store"
           export BLOOD_CACHE_DIR="${RUNNER_TEMP:-/tmp}/blood-cache"
           if [ -n "$MATRIX_TARGET" ]; then
-            blood build --release red_bat.main --target "$MATRIX_TARGET" -o red-bat
+            blood build --release vesper.main --target "$MATRIX_TARGET" -o vesper
           else
             blood test --release
-            blood build --release red_bat.main -o red-bat
+            blood build --release vesper.main -o vesper
           fi
-          file red-bat
+          file vesper
 
       - name: Package
         shell: bash
@@ -79,10 +79,10 @@ jobs:
           else
             ver="$(sed -n 's/^[[:space:]]*version:[[:space:]]*"\([^"]*\)"/\1/p' package.blood | head -n1)"
           fi
-          pkg="red-bat-${ver}"
-          asset="red-bat-${ver}-${{ matrix.suffix }}.tar.gz"
+          pkg="vesper-${ver}"
+          asset="vesper-${ver}-${{ matrix.suffix }}.tar.gz"
           mkdir -p "$pkg"
-          cp red-bat LICENSE README.md "$pkg/"
+          cp vesper LICENSE README.md "$pkg/"
           tar -czf "$asset" "$pkg"
           if command -v sha256sum >/dev/null 2>&1; then
             sha256sum "$asset" > "$asset.sha256"
@@ -95,10 +95,10 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: red-bat-${{ matrix.name }}
+          name: vesper-${{ matrix.name }}
           path: |
-            red-bat-*.tar.gz
-            red-bat-*.tar.gz.sha256
+            vesper-*.tar.gz
+            vesper-*.tar.gz.sha256
           if-no-files-found: error
 
   release:

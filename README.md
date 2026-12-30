@@ -1,8 +1,8 @@
-# red_bat
+# vesper
 
-A native [Blood](https://github.com/anomalyco/blood) rewrite of
-[bat](https://github.com/sharkdp/bat), started as a clean-room local project in
-the same style as Cruor (the Blood tokei rewrite).
+Vesper (formerly red-bat) is a native [Blood](https://github.com/anomalyco/blood)
+rewrite of [bat](https://github.com/sharkdp/bat), started as a clean-room local
+project in the same style as Cruor (the Blood tokei rewrite).
 
 This is the first milestone: a working Blood pretty-printer with line
 numbers, decorations, themes and built-in syntax highlighting, with no
@@ -15,18 +15,18 @@ Requires Blood 0.0.26.
 ```sh
 blood check
 blood test --release
-blood build --release red_bat.main -o red-bat
-./red-bat --help
+blood build --release vesper.main -o vesper
+./vesper --help
 ```
 
 ## Install
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/hakergeniusz/red-bat/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/hakergeniusz/vesper/main/install.sh | sh
 ```
 
 Downloads the latest release for Linux x86_64/aarch64 or macOS arm64/x86_64,
-verifies its SHA-256 checksum, and installs `red-bat` to `~/.local/bin`
+verifies its SHA-256 checksum, and installs `vesper` to `~/.local/bin`
 (override with `BINDIR=/some/dir`; pin a version with `VERSION=0.1.1`).
 
 ## Implemented in the first milestone
@@ -64,7 +64,7 @@ verifies its SHA-256 checksum, and installs `red-bat` to `~/.local/bin`
 
 ## Differential parity
 
-`tools/parity.sh` compares `red-bat` against `/usr/bin/bat` (0.27.0) on a
+`tools/parity.sh` compares `vesper` against `/usr/bin/bat` (0.27.0) on a
 generated fixture. The current suite passes **40/40** cases: 37 structural
 cases with `--color=never` (plain, default/full/custom styles, multiple files,
 line ranges, numbering/nonblank numbering, tabs, non-printables
@@ -76,7 +76,7 @@ Markdown code blocks. Colour
 output uses the same 256-colour/ANSI palette as bat for all 27 themes, and the
 default Monokai Extended theme matches bat's per-character colours on common
 Rust, shell, JSON and Markdown constructs. Exact byte-level SGR segmentation
-and complex scope rules still differ because red-bat uses its own lightweight
+and complex scope rules still differ because vesper uses its own lightweight
 lexer rather than bat's full Sublime grammar database.
 
 ## Known gaps (next milestones)

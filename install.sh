@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 
-repo="red-bat"
-binary="red-bat"
+repo="vesper"
+binary="vesper"
 dest="${BINDIR:-$HOME/.local/bin}"
 
 os="$(uname -s)"

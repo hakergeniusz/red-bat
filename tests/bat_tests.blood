@@ -1,4 +1,4 @@
-namespace red_bat
+namespace vesper
 
 test "language detection covers extensions, filenames and shebangs" {
     let langs = all_languages()

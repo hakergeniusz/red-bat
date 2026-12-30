@@ -1,11 +1,11 @@
-/// red_bat - a native Blood rewrite of bat, starting with the core pretty-printer.
-namespace red_bat
+/// vesper - a native Blood rewrite of bat, starting with the core pretty-printer.
+namespace vesper
 
 pub extern service TtyProbe {
-    fn stdout_is_tty() -> i32 = "red_bat_stdout_is_tty"
-    fn terminal_width() -> i32 = "red_bat_terminal_width"
-    fn terminal_height() -> i32 = "red_bat_terminal_height"
-    fn run_pager(cmd: std.ffi.CStr, data: [u8]) -> i32 = "red_bat_run_pager"
+    fn stdout_is_tty() -> i32 = "vesper_stdout_is_tty"
+    fn terminal_width() -> i32 = "vesper_terminal_width"
+    fn terminal_height() -> i32 = "vesper_terminal_height"
+    fn run_pager(cmd: std.ffi.CStr, data: [u8]) -> i32 = "vesper_run_pager"
 }
 
 const VERSION: str = "0.1.1"
@@ -298,8 +298,8 @@ fn find_char(s: str, ch: u8) -> u64 {
 }
 
 priv fn print_help() needs { std.sys.Stdio } {
-    out("red_bat - a cat clone with syntax highlighting (Blood rewrite)\n\n")
-    out("Usage: red_bat [OPTIONS] [FILE]...\n\n")
+    out("vesper - a cat clone with syntax highlighting (Blood rewrite)\n\n")
+    out("Usage: vesper [OPTIONS] [FILE]...\n\n")
     out("  -A, --show-all              show non-printable characters\n")
     out("  -p, --plain                 plain style; -pp also disables paging\n")
     out("  -l, --language <lang>       set syntax language\n")
@@ -1117,7 +1117,7 @@ priv fn run_cli() -> u8 needs { std.sys.Host, TtyProbe } {
     let args = std.os.args()
     let (opts, status, message) = parse_args(args)
     if status != 0u8 {
-        err("red_bat: ${message}")
+        err("vesper: ${message}")
         return status
     }
     if opts.list_help {
@@ -1125,7 +1125,7 @@ priv fn run_cli() -> u8 needs { std.sys.Host, TtyProbe } {
         return 0u8
     }
     if opts.version {
-        out("red_bat ${VERSION}\n")
+        out("vesper ${VERSION}\n")
         return 0u8
     }
     let langs = all_languages()
@@ -1153,7 +1153,7 @@ priv fn run_cli() -> u8 needs { std.sys.Host, TtyProbe } {
     // Validate theme early.
     let theme_check = find_theme_for(opts, themes.clone())
     if theme_check is .None {
-        err("red_bat: unknown theme '${opts.theme}' (try --list-themes)")
+        err("vesper: unknown theme '${opts.theme}' (try --list-themes)")
         return 2u8
     }
     let output = ""
@@ -1168,7 +1168,7 @@ priv fn run_cli() -> u8 needs { std.sys.Host, TtyProbe } {
             output = "${output}${render_file(data, name, opts, langs.clone(), themes.clone(), color, deco)}"
         } else {
             let data = try { std.sys.Fs.read(f.clone())? } catch { std.sys.IoError { .. } => {
-                err("red_bat: '${f}': No such file or directory");
+                err("vesper: '${f}': No such file or directory");
                 exit_code = 1u8;
                 continue
             } }

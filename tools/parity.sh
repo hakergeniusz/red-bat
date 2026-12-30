@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-FIX=$(mktemp -d /tmp/red-bat-parity.XXXXXX)
+FIX=$(mktemp -d /tmp/vesper-parity.XXXXXX)
 trap 'rm -rf "$FIX"' EXIT
 BAT=/usr/bin/bat
-RB="$ROOT/red-bat"
+RB="$ROOT/vesper"
 
 mkdir -p "$FIX"
 printf 'fn main() {\n    println!("hi");\n}\n' > "$FIX/demo.rs"
@@ -33,7 +33,7 @@ run_case() {
   if [ "$eout" == "$bout" ] && [ "$eec" == "$bec" ]; then
     echo "PASS $name"
   else
-    echo "FAIL $name (bat=$eec red-bat=$bec)"
+    echo "FAIL $name (bat=$eec vesper=$bec)"
     diff -u <(printf '%s\n' "$eout") <(printf '%s\n' "$bout") | head -25
   fi
 }

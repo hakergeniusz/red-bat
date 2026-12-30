@@ -40,7 +40,7 @@ def main():
     left = styled_lines(sys.argv[1])
     right = styled_lines(sys.argv[2])
     if len(left) != len(right):
-        print(f"line count differs: bat={len(left)} red-bat={len(right)}")
+        print(f"line count differs: bat={len(left)} vesper={len(right)}")
         return 1
     for line_no, (a, b) in enumerate(zip(left, right), 1):
         if a == b:
@@ -52,7 +52,7 @@ def main():
             return 1
         for col, ((ch, ca), (_, cb)) in enumerate(zip(a, b), 1):
             if ca != cb:
-                print(f"line {line_no} col {col} {ch!r}: bat={ca!r} red-bat={cb!r}")
+                print(f"line {line_no} col {col} {ch!r}: bat={ca!r} vesper={cb!r}")
                 return 1
     return 0
 

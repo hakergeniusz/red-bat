@@ -1,4 +1,4 @@
-/* Terminal probes for red-bat: stdout TTY, columns and rows via ioctl. */
+/* Terminal probes for vesper: stdout TTY, columns and rows via ioctl. */
 #ifndef _WIN32
 #define _POSIX_C_SOURCE 200809L
 #endif
@@ -9,8 +9,8 @@
 #define popen _popen
 #define pclose _pclose
 #include <windows.h>
-int red_bat_stdout_is_tty(void) { return _isatty(1); }
-int red_bat_terminal_width(void) {
+int vesper_stdout_is_tty(void) { return _isatty(1); }
+int vesper_terminal_width(void) {
     HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
     CONSOLE_SCREEN_BUFFER_INFO info;
     if (h != INVALID_HANDLE_VALUE && GetConsoleScreenBufferInfo(h, &info)) {
@@ -18,7 +18,7 @@ int red_bat_terminal_width(void) {
     }
     return 0;
 }
-int red_bat_terminal_height(void) {
+int vesper_terminal_height(void) {
     HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
     CONSOLE_SCREEN_BUFFER_INFO info;
     if (h != INVALID_HANDLE_VALUE && GetConsoleScreenBufferInfo(h, &info)) {
@@ -32,20 +32,20 @@ int red_bat_terminal_height(void) {
 #include <stdlib.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
-int red_bat_stdout_is_tty(void) { return isatty(1); }
-int red_bat_terminal_width(void) {
+int vesper_stdout_is_tty(void) { return isatty(1); }
+int vesper_terminal_width(void) {
     struct winsize ws;
     if (ioctl(1, TIOCGWINSZ, &ws) == 0 && ws.ws_col > 0) return (int)ws.ws_col;
     return 0;
 }
-int red_bat_terminal_height(void) {
+int vesper_terminal_height(void) {
     struct winsize ws;
     if (ioctl(1, TIOCGWINSZ, &ws) == 0 && ws.ws_row > 0) return (int)ws.ws_row;
     return 0;
 }
 #endif
 
-int red_bat_run_pager(const char *cmd, const unsigned char *data, size_t len) {
+int vesper_run_pager(const char *cmd, const unsigned char *data, size_t len) {
     if (!cmd || !*cmd) return -1;
 #ifndef _WIN32
     setenv("LESSCHARSET", "UTF-8", 1);
